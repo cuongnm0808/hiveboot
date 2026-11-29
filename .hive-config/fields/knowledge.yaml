@@ -1,0 +1,133 @@
+fields:
+  - id: project_name
+    schema_path: /project/name
+    required: true
+    meaning: Name of the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the project name from allowed evidence; ask the human if it is missing or conflicting.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_purpose
+    schema_path: /project/purpose
+    required: false
+    meaning: Purpose of the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the project purpose from allowed evidence; do not invent an answer.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_domain
+    schema_path: /domain
+    required: false
+    meaning: Domain of the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the project domain from allowed evidence; do not invent an answer.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_technology
+    schema_path: /technology
+    required: false
+    meaning: Technologies used by the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the project's technologies from allowed evidence; do not invent an answer.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_architecture
+    schema_path: /architecture
+    required: false
+    meaning: Architecture of the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the project's architecture from allowed evidence; do not invent an answer.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_technology_item
+    schema_path: /technology/*
+    required: false
+    meaning: One technology used by the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify this technology from allowed project evidence. Accept a factual simple string without requiring its role or invented detail; do not invent an answer. Ask for further detail only if configured quality criteria require it, within max_attempts; handle missing or conflicting evidence under the field policy.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_architecture_item
+    schema_path: /architecture/*
+    required: false
+    meaning: One architectural element or decision of the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify this architectural element or decision from allowed project evidence. Accept a factual simple string without requiring its responsibility, rationale or invented detail; do not invent an answer. Ask for further detail only if configured quality criteria require it, within max_attempts; handle missing or conflicting evidence under the field policy.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_conventions_item
+    schema_path: /conventions/*
+    required: false
+    meaning: One convention followed by the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify this convention from allowed project evidence. Accept a factual simple string without requiring where it applies or invented detail; do not invent an answer. Ask for further detail only if configured quality criteria require it, within max_attempts; handle missing or conflicting evidence under the field policy.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_constraints_item
+    schema_path: /constraints/*
+    required: false
+    meaning: One constraint affecting the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify this constraint from allowed project evidence. Accept a factual simple string without requiring what it limits or invented detail; do not invent an answer. Ask for further detail only if configured quality criteria require it, within max_attempts; handle missing or conflicting evidence under the field policy.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_conventions
+    schema_path: /conventions
+    required: false
+    meaning: Conventions followed by the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the project's conventions from allowed evidence; do not invent an answer.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: project_constraints
+    schema_path: /constraints
+    required: false
+    meaning: Constraints affecting the project being developed.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the project's constraints from allowed evidence; do not invent an answer.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2

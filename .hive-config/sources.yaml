@@ -1,0 +1,8 @@
+sources:
+  - id: project_knowledge
+    type: workspace_files
+    root: master/knowledge
+    include: [project.json]
+    exclude: []
+    capabilities: [read]
+    access: read_only

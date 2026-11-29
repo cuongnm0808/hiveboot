@@ -1,0 +1,20 @@
+phase:
+  id: requirements_discovery
+  name: Requirements Discovery
+  artifact_name: requirement
+  master:
+    format: yaml
+    schema: schema/requirement.schema.json
+    output_path: master/requirements/{artifact_slug}/master.yaml
+    fields:
+      - config: fields/requirement.yaml
+  changes:
+    delta_policy: changes/requirement.yaml
+    cr_output_path: changes/{cr_id}/request.yaml
+    delta_output_path: changes/{cr_id}/deltas/{delta_id}.yaml
+  render:
+    template: templates/requirement.md
+    output_path: generated/requirements/{artifact_slug}.md
+    format: markdown
+  validation:
+    max_attempts: 3

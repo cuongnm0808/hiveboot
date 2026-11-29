@@ -1,0 +1,136 @@
+version: 1
+purpose: Declarative approval, guarded publication and separately invoked output operations.
+steps:
+  - id: propose_delta
+    purpose: Describe a proposed change without modifying master.
+    inputs: [resolved_candidate, cr, delta_policy, base_revision, output_paths]
+    actions:
+      - Identify each target by artifact type and stable master path and its base revision, or the explicit absent-master marker for creation; preserve every current master unchanged.
+      - "Validate master, changes, generated and literal workspace ~temp/ boundaries as normalized, symlink-resolved, non-overlapping and non-nested roles. Reject traversal, symlink escape, unsafe role containment, occupied or colliding paths and master extension mismatches: JSON masters require .json, while YAML masters require .yaml or .yml."
+      - Accept only artifact_slug, cr_id and delta_id as placeholders. Assign each placeholder a stable, non-empty single path segment at creation and reject separators, '.', '..', missing or unknown placeholders and any collision with another master, CR, delta or output path.
+      - Resolve each target independently to its unambiguous configured schema, delta policy and source permissions; the policy target_artifact must match that target's type. Reject missing or ambiguous mappings, unauthorized sources, tools, reads or writes. A selected phase, source registration, policy or approval grants no permission to touch an unrelated master.
+      - Create a new delta with a unique delta ID and path for each revision, including replacements; record structured changes and targets under each target's project delta policy.
+      - Track each CR phase separately; a completed phase does not complete other phases.
+      - For every CR progress or phase update, verify durable atomic replacement or verified recovery and a concurrency guard or compare-and-swap on the CR revision; preserve all other phases and stop before the update if unavailable. Recover the last acknowledged state without corrupt writes or lost updates.
+    allowed_sources: [validated_project_config, current_master, resolved_candidate, human]
+    outputs: [proposed_delta, cr_phase_states]
+    state_updates: [delta_proposed, phase_in_progress]
+    next: approve_delta
+    stop_conditions: [invalid_candidate, invalid_path, missing_base, unauthorized_write, cr_update_safety_unavailable]
+    failure_handling: Stop and ask a human; do not modify any master.
+  - id: approve_delta
+    purpose: Obtain a decision for an exact delta revision.
+    inputs: [proposed_delta, cr_phase_states, approval_authority]
+    actions:
+      - Before requesting review, acquire a verified guard honored by all relevant writers and freeze a canonical pre-review snapshot of the exact delta content and revision, all targets and base revisions including absent-master markers, and the corresponding target base states. Compute its canonical digest and capture reliable change-detection tokens; stop if a consistent snapshot or protection cannot be verified.
+      - Present the immutable snapshot and digest to the authorized human for review and bind the approval decision to that exact snapshot and digest; approval is not inferred from field resolution or from post-review contents.
+      - Under the same guard verify it is unchanged before durable recording by recomputing and comparing the digest of the same canonical pre-review snapshot comprising the exact delta content and revision, all targets and base revisions including absent-master markers, and the corresponding target base states; hold the guard through durable recording. On any mismatch or concurrent change stop with a conflict and require a new delta, fresh review and new approval; uncertain protection also requires a conflict stop and fresh review. Never bind a decision to newly read contents.
+      - Record durable approval with the authorized human identity, the reviewed canonical digest and change-detection tokens; a delta ID alone is insufficient. Persist the approval and any CR phase update under the same durable guarded CR update and recovery rules. Detect every subsequent change through guarded apply, including changes reverted to earlier contents, using non-reusable change tokens honored by all relevant writers or a guard held throughout; stop if neither is verifiable.
+      - Treat an approved delta revision as immutable; changed content requires a new delta with a unique ID and path and a new approval. Keep independent CR phase progress separate from approved delta content.
+    allowed_sources: [proposed_delta, authorized_human]
+    outputs: [approval_decision, approved_delta_revision, durable_approval_digest]
+    state_updates: [approval_recorded, phase_state_recorded]
+    next: check_revision
+    stop_conditions: [unapproved_delta, changed_approved_delta, unauthorized_approver, approval_review_conflict]
+    failure_handling: Stop without writing master; report conflict and request a new delta and fresh review when content or protection changes.
+  - id: check_revision
+    purpose: Detect stale bases and creation conflicts before preparing the write.
+    inputs: [approved_delta_revision, current_master_revisions]
+    actions:
+      - Compare every target with its approved base revision; for an absent-master base require that the target remains absent and is not an unrelated occupied path.
+      - On conflict stop and report it; propose and approve a new delta against the current base instead of overwriting concurrent changes.
+    allowed_sources: [approved_delta_revision, current_master]
+    outputs: [checked_base_revisions]
+    state_updates: [revision_checked]
+    next: validate_candidate
+    stop_conditions: [base_revision_mismatch, creation_target_exists, target_identity_mismatch]
+    failure_handling: Stop without writing any master and report the conflict.
+  - id: validate_candidate
+    purpose: Validate the complete resulting state before any master write.
+    inputs: [approved_delta_revision, durable_approval_digest, checked_base_revisions, schemas, reference_rules, validated_project_config]
+    actions:
+      - Before validation snapshot the exact delta content and revision, all targets and base revisions including absent-master markers, and the corresponding target base states; recompute and verify the durable approval digest against this same canonical pre-review snapshot. On any mismatch stop and require a new delta and new approval. Build and validate the candidate only from that verified snapshot.
+      - Identify every mutable validation dependency, including reference masters, schema and config, transitive references and rules, and the complete dependency set including relevant absence or membership conditions; snapshot each content or revision used for validation. Stop if the complete set or a consistent snapshot cannot be established.
+      - Construct the whole-candidate set from all targets of the approved delta and their checked bases without changing master; apply each target's own schema, delta policy and source permissions.
+      - Validate schema, reference, consistency and cross-field rules across all affected master files together, including applicable project delta rules; reject the entire candidate if any check fails.
+    allowed_sources: [approved_delta_revision, durable_approval_digest, checked_current_master, reference_masters, schemas, validated_project_config]
+    outputs: [validated_candidate, validation_results, validation_dependency_snapshot]
+    state_updates: [candidate_validated]
+    next: verify_atomic_capability
+    stop_conditions: [invalid_schema, invalid_reference, invalid_cross_field, invalid_delta_policy, approval_digest_mismatch, dependency_snapshot_unavailable]
+    failure_handling: Stop and report validation failures; write no master files.
+  - id: verify_atomic_capability
+    purpose: Establish that the entire guarded write is safe before starting it.
+    inputs: [validated_candidate, validation_dependency_snapshot, cr_phase_states, platform_capabilities, permissions]
+    actions:
+      - Verify a guarded atomic apply for all affected files or a guarded mechanism providing full recovery of all files after failure or interruption, including crash durability and protection against concurrent changes.
+      - Verify the guard protects the approved delta, approval record, validation dependencies snapshot and dependency set from concurrent changes through the write, including relevant absence and membership conditions; stop before writing if isolation cannot be verified.
+      - Before any master write verify a durable operation record and guarded reconciliation protocol for CR progress, result and phase updates, including crash recovery and concurrency control. The record must durably bind the approval digest, candidate, base and resulting revisions, affected masters and CR phase, and the operation state and evidence; stop before writing if any capability is unavailable or uncertain.
+      - Verify CR updates use atomic replacement or full recovery with a revision guard or compare-and-swap, preserving other phases and the last durably acknowledged state; never overwrite concurrent progress or accept corrupt recovery data.
+      - If capability, recovery, isolation or permission is unavailable or uncertain, stop before writing and request a suitable tool or human; instructions alone are not a guarantee.
+    allowed_sources: [validated_candidate, validation_dependency_snapshot, cr_phase_states, platform_capabilities, authorized_tools, human]
+    outputs: [verified_write_capability]
+    state_updates: [capability_verified]
+    next: apply
+    stop_conditions: [unguarded_write, atomicity_or_recovery_unavailable, insufficient_permission, dependency_isolation_unavailable, cr_reconciliation_unavailable]
+    failure_handling: Stop before writing and request a suitable tool or human.
+  - id: apply
+    purpose: Apply only the approved and validated candidate under the verified guard.
+    inputs: [approved_delta_revision, durable_approval_digest, validated_candidate, checked_base_revisions, validation_dependency_snapshot, cr_phase_states, verified_write_capability]
+    actions:
+      - Under the guard recompute and verify the approval digest against the same canonical pre-review snapshot comprising the exact delta content and revision, all targets and base revisions including absent-master markers, and the corresponding target base states; verify the recorded change-detection tokens and target base states have not changed since review, and verify that the validated candidate was built from that same approved snapshot. Protect both delta and approval from changes through the write. On mismatch or any intervening change stop with a conflict and require a new delta and fresh review and new approval.
+      - Under the guard recheck every validation dependencies snapshot, revision and complete dependency set, and protect them from concurrent changes through the write with no time-of-check to time-of-use gap. On change stop and revalidate; if delta content, targets or bases change, require a new delta and reapprove it before validation and apply.
+      - Recheck every base revision and absent-master condition immediately before the guarded write, with the guard preventing changes between the check and write; stop on mismatch.
+      - Before writing any master durably persist the guarded operation record with the approved digest, validated candidate identity, CR phase, expected bases and intended targets; do not begin if the record cannot be safely persisted.
+      - Apply the entire validated candidate with no partial apply, using the verified atomic or full-recovery mechanism; preserve approved delta identity and recheck paths and permissions before writing.
+      - On failure or interruption recover all affected masters only using the verified mechanism; if the outcome is uncertain stop and ask a human, never claim success or blindly reapply.
+      - Apply does not trigger build_markdown or cleanup_changes.
+    allowed_sources: [approved_delta_revision, durable_approval_digest, validated_candidate, validation_dependency_snapshot, cr_phase_states, verified_write_capability]
+    outputs: [apply_outcome, resulting_master_revisions, durable_operation_record]
+    state_updates: [apply_status]
+    next: record_result
+    stop_conditions: [revision_changed, uncertain_outcome, write_or_recovery_failure, approval_digest_mismatch, validation_dependency_changed, operation_record_failure]
+    failure_handling: Stop and request human or suitable tool assistance; do not report success until the entire outcome is verified.
+  - id: record_result
+    purpose: Record only a verified publication outcome and resulting master revisions.
+    inputs: [apply_outcome, resulting_master_revisions, cr_phase_states, durable_operation_record]
+    actions:
+      - Verify the outcome for every affected master and record the apply result and resulting master revisions for the CR; update only the relevant phase state. When provenance recording is enabled, update only the root changes/provenance.json registry with master_path, artifact identity, resulting revision, applied CR/delta, digest and operation; never add provenance into master data or add applied_at timestamps. Verify the record and resulting master revisions before reporting success.
+      - Use the durable operation record and verified durable evidence for guarded reconciliation of CR result and phase progress, using a CR revision guard or compare-and-swap and crash-safe atomic replacement or recovery. Preserve other phases and retry reconciliation only after rereading and merging concurrent updates; never overwrite acknowledged progress or corrupt the CR.
+      - Record success only after verifying all resulting master revisions and the operation outcome; if evidence, guard, recovery or a safe reconciliation is unavailable stop and ask a human.
+      - After interruption determine the actual outcome from durable evidence; if uncertain stop and ask a human, never blindly reapply or claim success.
+      - Do not implicitly commit or require replay or event sourcing; Git history is not guaranteed to remain available.
+    allowed_sources: [verified_apply_outcome, current_master, cr, durable_operation_record]
+    outputs: [recorded_apply_result, recorded_master_revisions]
+    state_updates: [apply_result_recorded, phase_state_recorded]
+    next: stop
+    stop_conditions: [uncertain_outcome, unverifiable_master_revision, result_record_failure]
+    failure_handling: Stop and request human review; never claim an uncertain apply succeeded or blindly reapply.
+optional_operations:
+  - id: build_markdown
+    trigger: on_request
+    purpose: Render a disposable Markdown output from current master.
+    inputs: [current_master, schema, render_template, output_path]
+    actions:
+      - Build from validated master only using the project template; validate schema and references and required placeholders, escape values, and do not execute template code.
+      - Write only to the authorized .md output path after path and collision checks; refuse tracked Markdown, stop if tracking cannot be determined, and never alter the Git index automatically.
+    allowed_sources: [current_master, validated_project_config]
+    outputs: [markdown_output]
+    state_updates: [build_result]
+    next: stop
+    stop_conditions: [invalid_master, tracked_markdown, unsafe_output, unknown_tracking, missing_template_value]
+    failure_handling: Stop and report the problem without writing or changing the Git index.
+  - id: cleanup_changes
+    trigger: on_request_or_configured_policy
+    purpose: Remove eligible retained CR and delta records without changing master.
+    inputs: [cr, deltas, phase_states, current_masters, cleanup_policy]
+    actions:
+      - Verify and hold a cleanup guard providing isolation against concurrent changes to CR phase status, deltas, master references and the root changes/provenance.json registry throughout eligibility checks and deletion, including new references and deltas; all relevant writers must honor the guard. If isolation is unavailable or uncertain, stop before deletion.
+      - Run only on request or under an explicitly configured project policy; reject cleanup for incomplete CR phases, any unapplied delta, or a CR referenced by a master provenance record in changes/provenance.json. Never infer eligibility from master text or a missing record; report references without editing master or provenance data.
+      - Delete only eligible CR or delta records within the authorized changes boundary and leave master unchanged. Git history is not guaranteed to remain available after deletion; no replay or event sourcing is required.
+    allowed_sources: [cr, deltas, phase_states, current_masters, validated_project_config, human]
+    outputs: [cleanup_result]
+    state_updates: [cleanup_recorded]
+    next: stop
+    stop_conditions: [incomplete_phase, unapplied_delta, master_references_cr, unverifiable_eligibility, unsafe_path, cleanup_isolation_unavailable]
+    failure_handling: Stop and report why cleanup is ineligible or uncertain; do not change master.

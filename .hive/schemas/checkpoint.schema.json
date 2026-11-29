@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hive-boots.local/schemas/checkpoint.schema.json",
+  "title": "Checkpoint",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run_id", "user_scope", "phase_id", "artifact_id", "run_state", "field_states", "omitted_field_paths", "field_path", "current_action", "action_state", "action_result_references", "retry_count", "evidence_references", "clarification", "original_prompt", "shared_context", "config_fingerprint", "schema_contribution_fingerprints", "policy_fingerprints", "base_revision", "resolved_values", "dependencies", "validator_results", "output_target", "integrity"],
+  "properties": {
+    "run_id": {"type": "string", "minLength": 1},
+    "user_scope": {"type": "string", "minLength": 1},
+    "phase_id": {"type": "string", "minLength": 1},
+    "artifact_id": {"type": "string", "minLength": 1},
+    "run_state": {"enum": ["running", "needs_human", "completed", "failed"]},
+    "field_states": {"type": "object", "additionalProperties": {"enum": ["pending", "in_progress", "blocked", "resolved", "failed"]}},
+    "omitted_field_paths": {"type": "array", "items": {"type": "string", "pattern": "^/"}},
+    "field_path": {"type": "string", "pattern": "^/"},
+    "current_action": {"type": "string", "minLength": 1},
+    "action_state": {"enum": ["not_started", "in_progress", "completed", "uncertain"]},
+    "action_result_references": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "retry_count": {"type": "integer", "minimum": 0},
+    "evidence_references": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "clarification": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": true}]},
+    "original_prompt": {"type": "string"},
+    "shared_context": {"type": "object", "additionalProperties": true},
+    "config_fingerprint": {"type": "string", "minLength": 1},
+    "schema_contribution_fingerprints": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+    "policy_fingerprints": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+    "base_revision": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "absent"}}}]},
+    "resolved_values": {"type": "object", "additionalProperties": true},
+    "dependencies": {"type": "object", "additionalProperties": true},
+    "validator_results": {"type": "object", "additionalProperties": true},
+    "output_target": {"type": "string", "minLength": 1},
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "digest"],
+      "properties": {
+        "algorithm": {"const": "sha256"},
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hive-boots.local/schemas/master-provenance.schema.json",
+  "title": "Master Provenance Registry",
+  "description": "A project-side registry under changes/provenance.json mapping master paths to apply provenance. It does not modify master data.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "master_path",
+      "artifact_type",
+      "artifact_id",
+      "revision",
+      "applied_cr_id",
+      "applied_delta_id",
+      "provenance_revision",
+      "digest",
+      "operation"
+    ],
+    "properties": {
+      "master_path": {"type": "string", "minLength": 1},
+      "artifact_type": {"type": "string", "minLength": 1},
+      "artifact_id": {"type": "string", "minLength": 1},
+      "revision": {"type": "string", "minLength": 1},
+      "applied_cr_id": {"type": "string", "minLength": 1},
+      "applied_delta_id": {"type": "string", "minLength": 1},
+      "provenance_revision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+      "operation": {"enum": ["add", "replace", "remove"]}
+    }
+  }
+}

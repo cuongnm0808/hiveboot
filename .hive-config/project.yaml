@@ -1,0 +1,8 @@
+project:
+  config_root: .hive-config/
+  sources: sources.yaml
+  strategies: strategies.yaml
+  allow_external_output: false
+  master_boundary: master/
+  changes_boundary: changes/
+  render_boundary: generated/

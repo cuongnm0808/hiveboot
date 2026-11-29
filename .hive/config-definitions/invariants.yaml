@@ -1,0 +1,61 @@
+source_allowlist: registered_and_field_allowed
+unresolved: needs_human
+master_authority: master_only
+json_schema_authority: >-
+  Project-owned JSON Schema is the sole authority for artifact structure,
+  field types, requiredness and nested object and array constraints. YAML
+  masters must represent the JSON data model and validate against the schema.
+no_inline_secrets: >-
+  Never put credentials or secrets directly in configuration, master, run
+  state or evidence trace; use credential references and avoid unnecessary
+  sensitive data in clarification and evidence.
+run_state: >-
+  Keep checkpoints, draft data, clarification and evidence references locally
+  under literal workspace-relative ~temp/<user-scope>/<run-id>/, not the home
+  directory or OS temporary directory. Ignore /~temp/ in Git and do not
+  automatically clean up active or blocked runs.
+evidence: >-
+  Record source ID, locator or reference, retrieval time or revision when
+  available, and a traceable quote or result reference. Keep evidence separate
+  from master unless project configuration explicitly requires provenance.
+output_path_placeholders: [artifact_slug, cr_id, delta_id]
+output_path_placeholder_rules: >-
+  The only supported output path placeholders are artifact_slug, cr_id and
+  delta_id. Their values identify the artifact, CR and delta respectively and
+  are fixed and stored when the corresponding object is created, remaining
+  stable thereafter. Each
+  value must be a non-empty single path segment, contain no path separator
+  (including / or backslash), and must not be '.' or '..'. Reject missing
+  values and unknown placeholders. Each delta version, including a replacement
+  submitted for review, must have a unique delta_id and unique path. Linked
+  phases of the same CR must resolve to the same CR path. A master output path
+  may use only artifact_slug, never cr_id or delta_id, and its resolved path
+  must remain stable for the artifact except during an explicit project migration.
+safe_paths: >-
+  Resolve config references within config root and outputs by default relative
+  to the workspace root. Master, changes, generated and literal ~temp/
+  role-specific boundaries must be separate and non-nested. Outputs must remain
+  within their configured role-specific boundary after resolving paths and
+  symlinks. An external absolute path or symlink target is permitted only when
+  the project explicitly authorizes external output and the configured boundary
+  itself encompasses that target; authorization does not permit outputs to
+  escape their boundary. Validate placeholders as non-empty single
+  path segments other than . or .., reject unsupported or missing placeholders,
+  traversal, collisions and boundary escapes, and recheck paths and symlinks
+  before writing. Outputs must never escape their configured boundary; never
+  overwrite an unrelated artifact.
+no_implicit_commit: >-
+  Never implicitly commit master, CR, delta, generated output or run state,
+  or alter the Git index. Generated Markdown and run state must not be tracked.
+human_escalation: >-
+  Missing or conflicting required evidence, exhausted retries, or permissions
+  and safety guarantees that cannot be established require human clarification
+  or a stop. Do not mark invalid or blocked fields complete or apply a delta
+  while required fields remain unresolved.
+permissions: >-
+  A field permits a source by listing its ID in resolution.sources; external
+  sources must also be registered and have platform permission. MCP tools additionally require the source
+  tool_allowlist and platform permission, not a per-field individual tool
+  allowlist. Built-in user prompt, project context and saved clarification are
+  framework context sources. If enforcement cannot be guaranteed, ask a human
+  or stop. Declarative instructions grant no permissions.

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project Knowledge",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "purpose": {"type": "string"}
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "domain": {"type": "string"},
+    "technology": {"type": "array", "items": {"type": "string"}},
+    "architecture": {"type": "array", "items": {"type": "string"}},
+    "conventions": {"type": "array", "items": {"type": "string"}},
+    "constraints": {"type": "array", "items": {"type": "string"}}
+  },
+  "required": ["project"],
+  "additionalProperties": false
+}

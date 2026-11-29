@@ -1,0 +1,20 @@
+phase:
+  id: project_knowledge
+  name: Project Knowledge
+  artifact_name: knowledge
+  master:
+    format: json
+    schema: schema/knowledge.schema.json
+    output_path: master/knowledge/project.json
+    fields:
+      - config: fields/knowledge.yaml
+  changes:
+    delta_policy: changes/knowledge.yaml
+    cr_output_path: changes/{cr_id}/request.yaml
+    delta_output_path: changes/{cr_id}/deltas/{delta_id}.yaml
+  render:
+    template: templates/knowledge.md
+    output_path: generated/knowledge/project.md
+    format: markdown
+  validation:
+    max_attempts: 2

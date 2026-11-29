@@ -1,0 +1,43 @@
+fields:
+  - id: requirement_summary
+    schema_path: /summary
+    meaning: Concise purpose and scope of the requested requirement.
+    resolution:
+      sources: [user_prompt, project_context, project_knowledge]
+      steps:
+        - action: instruction
+          instruction: Identify the requested purpose and scope from allowed evidence.
+        - action: strategy
+          strategy: lookup_project_knowledge
+        - action: instruction
+          instruction: >-
+            If project_knowledge is absent, unreadable or invalid, its content is
+            not evidence. Continue without knowledge only if earlier allowed
+            sources are sufficient and non-conflicting. If evidence is insufficient
+            or there is a conflict, set needs_human. Otherwise reconcile relevant
+            evidence and propose a concise summary without inventing facts.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: requirement_stakeholders
+    schema_path: /stakeholders
+    meaning: People or groups affected by the requirement.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify the stakeholders from allowed evidence and validate the list after its items are resolved.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - id: requirement_stakeholder
+    schema_path: /stakeholders/*
+    meaning: One person or group affected by the requirement.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Identify this stakeholder from allowed evidence without inventing a name.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2

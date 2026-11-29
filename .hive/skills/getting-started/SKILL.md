@@ -1,0 +1,18 @@
+---
+name: getting-started
+description: Gather project knowledge and propose its creation or update through the artifact workflow.
+---
+
+# Getting Started
+
+Gather context and knowledge about the project being developed, not the framework project. Ask about one section at a time: project name and purpose, domain, technology, architecture, conventions, and constraints. Ask one focused question at a time and record safe answers as evidence. Follow the selected project's customizable schema and field policies; these sections are defaults, not mandatory fields for every project.
+
+Use the project-owned configuration inside the selected config root. The framework defaults `.hive/defaults/knowledge.schema.json` and `.hive/defaults/knowledge-fields.yaml` are starting points to copy into project-owned configuration, not references across the config root. The project may customize the schema, policies, format and master output path. Configure a phase, source registry, changes policy and other required project settings before resolving; validate them under `.hive/config-definitions/catalog.yaml` and `.hive/config-definitions/invariants.yaml`. The default field retry limit is two attempts including the initial attempt; the phase limit must be at least as large, or the project must customize the field limits. Exhaustion requires human intervention.
+
+Follow `.hive/skills/artifact/SKILL.md`, `.hive/workflow/resolve.yaml` and `.hive/workflow/lifecycle.yaml`. Use only sources listed in each field's `resolution.sources`: the defaults use built-in `user_prompt` and `project_context`. Saved clarification is shared context for the blocked field; external sources must also be registered and have platform permission, and MCP tools require the source tool allowlist. On first bootstrap, do not depend on `project_knowledge` or the not-yet-existing master to resolve knowledge. Do not invent answers.
+
+For missing evidence or conflicts, block the field, set `needs_human`, checkpoint and ask for clarification. Required fields stay blocked until resolved; conflicts must be resolved, never omitted. For an optional field, omit it only after the human explicitly confirms unknown or chooses omission, no conflict remains, and schema and parent constraints permit absence. Record the clarification and omission, without substituting null. Validate fields and the entire candidate before proposing changes.
+
+Exclude secrets, credentials and unnecessary sensitive information from answers, evidence, candidates and checkpoints. Request sanitized input and stop if safe input is unavailable. Checkpoint safe progress and answers under the lifecycle's scoped `~temp/` rules. Resume the same field from a validated checkpoint, respecting config drift and retaining unaffected resolved fields; never reconstruct missing checkpoint state from conversation history.
+
+The default master path is `master/knowledge/project.json`, subject to project configuration. If it is absent, propose a CR and delta with the explicit absent-master base. Obtain human approval and follow `.hive/workflow/publish.yaml` for revision checks, whole-candidate validation and guarded apply before creating the master. If knowledge already exists, use a new CR and delta based on its current revision; never overwrite it by rerunning onboarding. If required guards, permissions or recovery cannot be verified, stop and ask a human. Drafts and checkpoints are not the master.

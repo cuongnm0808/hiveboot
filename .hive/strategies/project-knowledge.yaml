@@ -1,0 +1,9 @@
+id: lookup_project_knowledge
+purpose: Find evidence relevant to a field in the project's Knowledge master.
+instructions:
+  - Use this strategy only when it is registered and referenced by the field's resolution.steps.
+  - Read project_knowledge only when the source is registered and listed in the field's resolution.sources, within its configured scope and with platform permission. MCP access also requires the source tool_allowlist and platform permission.
+  - Parse the Knowledge master and validate the entire master against its configured Knowledge schema for the Knowledge phase before treating any content as evidence. Parse and validate the configured schema as well; do not substitute the current field's schema. Access the master and schema only with the required authorization and platform permission.
+  - Read only relevant fields needed for the current field; do not automatically inject the full Knowledge master into context.
+  - This strategy grants no additional source, tool or write permission. Stop on invalid registration, denied access or unavailable platform permission.
+  - If the master or its configured schema is missing, unreadable or invalid, do not use any master content as evidence. Use fallback only as directed by the field policy and its ordered allowed sources and steps; otherwise follow on_missing, set needs_human and stop for human clarification. Do not invent evidence or silently resolve conflicts.

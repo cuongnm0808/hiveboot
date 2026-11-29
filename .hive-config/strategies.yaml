@@ -1,0 +1,3 @@
+strategies:
+  - id: lookup_project_knowledge
+    framework_ref: project-knowledge.yaml

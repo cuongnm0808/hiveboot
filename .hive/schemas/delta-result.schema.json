@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hive-boots.local/schemas/delta-result.schema.json",
+  "title": "Delta Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["master_revisions", "cr_phase"],
+  "properties": {
+    "master_revisions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "revision"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "revision": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "cr_phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cr_id", "phase_id", "state"],
+      "properties": {
+        "cr_id": {"type": "string", "minLength": 1},
+        "phase_id": {"type": "string", "minLength": 1},
+        "state": {"enum": ["pending", "in_progress", "completed", "failed", "blocked"]}
+      }
+    }
+  }
+}

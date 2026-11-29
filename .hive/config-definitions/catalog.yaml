@@ -1,0 +1,699 @@
+version: 1
+contract: >-
+  These definitions are declarative instructions for agents, not executable
+  runtime code or permission grants. Validate framework and project configuration
+  before use; reject unknown keys, invalid values and unresolved references
+  instead of silently repairing them. JSON Schema alone defines artifact
+  structure, types, requiredness and nested object and array constraints.
+  Outputs must remain within their configured role-specific nonoverlapping
+  boundaries after resolution. An external absolute path or symlink target is
+  permitted only when the project explicitly authorizes external output and
+  the configured boundary itself encompasses the resolved target.
+  Output path placeholders are limited to artifact_slug, cr_id and delta_id,
+  identifying the artifact, CR and delta respectively; their values are fixed
+  and stored when the corresponding object is created, remaining stable
+  thereafter. Each value must
+  be a non-empty single path segment without a path separator (including / or
+  backslash), and must not be '.' or '..'. Reject missing values and unknown
+  placeholders. Each delta version, including a replacement submitted for
+  review, must have a unique delta_id and unique path. Linked phases of the
+  same CR must resolve to the same CR path. A master output path may use only
+  artifact_slug, never cr_id or delta_id, and its resolved path must remain
+  stable for the artifact except during an explicit project migration.
+sections:
+  project:
+    config_root:
+      type: string
+      required: false
+      default: .hive-config/
+      purpose: Select the project-owned configuration root.
+      validation: Must identify an accessible configuration directory; configuration references resolve within this root.
+    sources:
+      type: string
+      required: true
+      purpose: Reference the project source registry.
+      validation: Must resolve to a valid source registry within the config root.
+    strategies:
+      type: string
+      required: true
+      purpose: Reference the project-owned registry of permitted strategies.
+      validation: Must resolve within the config root to a valid strategy_registry file; registration alone grants no permission.
+    allow_external_output:
+      type: boolean
+      required: false
+      default: false
+      purpose: Explicitly authorize configuring an external output boundary for the project.
+      validation: >-
+        Must be a boolean. When true, a role-specific absolute or symlink-resolved
+        boundary may be outside the workspace only with platform permission.
+        Actual output paths must remain within that configured boundary after
+        resolution; boundaries must be distinct and non-nested, and traversal
+        is forbidden. When false, external output boundaries are forbidden.
+        This setting never grants permissions. Literal ~temp/ remains
+        workspace-relative regardless of this setting.
+    master_boundary:
+      type: string
+      required: false
+      default: master/
+      purpose: Define the master output boundary, by default relative to the workspace root.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with changes, render and literal workspace-relative ~temp/ boundaries after resolution.
+    changes_boundary:
+      type: string
+      required: false
+      default: changes/
+      purpose: Define the CR and delta output boundary, by default relative to the workspace root.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, render and literal workspace-relative ~temp/ boundaries after resolution.
+    render_boundary:
+      type: string
+      required: false
+      default: generated/
+      purpose: Define the generated Markdown boundary, by default relative to the workspace root.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, changes and literal workspace-relative ~temp/ boundaries after resolution.
+  phase:
+    id:
+      type: string
+      required: true
+      purpose: Identify a phase.
+      validation: Must be non-empty and unique among project phases.
+    name:
+      type: string
+      required: true
+      purpose: Name the phase for people.
+      validation: Must be non-empty.
+    artifact_name:
+      type: string
+      required: true
+      purpose: Identify the artifact type handled by the phase.
+      validation: Must be non-empty.
+    master:
+      type: mapping
+      required: true
+      purpose: Configure the authoritative artifact master.
+      validation: Must conform to the master section.
+    changes:
+      type: mapping
+      required: true
+      purpose: Configure CR and delta outputs.
+      validation: Must conform to the changes section.
+    render:
+      type: mapping
+      required: true
+      purpose: Configure Markdown generation from master.
+      validation: Must conform to the render section.
+    validation.cross_field_rules:
+      type: string
+      required: false
+      purpose: Reference project-specific cross-field validation rules.
+      validation: When present, must resolve to valid rules within the config root.
+    validation.max_attempts:
+      type: integer
+      required: true
+      purpose: Limit field validation attempts, including the initial attempt.
+      validation: Must be a finite positive integer; a field override cannot exceed this limit.
+  master:
+    format:
+      type: string
+      required: true
+      values: [json, yaml]
+      purpose: Select the serialization of the sole current master.
+      validation: Must be json or yaml; YAML must represent the JSON data model.
+    schema:
+      type: string
+      required: true
+      purpose: Reference the project-owned authoritative JSON Schema.
+      validation: Must resolve within the config root to a valid JSON Schema; the schema defines artifact field types and requiredness.
+    output_path:
+      type: string
+      required: true
+      placeholders: [artifact_slug]
+      purpose: Set the master output path relative to the workspace root.
+      validation: >-
+        Must resolve safely within the master boundary, use .json for JSON or
+        .yaml or .yml for YAML, and not collide with another artifact or output.
+        Only artifact_slug is allowed as a placeholder; cr_id and delta_id are
+        forbidden. The resolved master path must remain stable for the artifact
+        except during an explicit project migration. Validate placeholders and
+        recheck paths and base revision before writing.
+    fields:
+      type: list[mapping]
+      required: true
+      purpose: Reference field-policy files in declared order.
+      validation: >-
+        Each entry has required config and optional path only. Config resolves
+        within the config root to a file with exactly one top-level key, either
+        field containing one mapping or fields containing a non-empty list of
+        mappings. Validate every policy in the file. An entry with config only
+        loads all policies in file order; path selects exactly one policy whose
+        schema_path matches it. Concatenate collected policies in entry order.
+        Reject unmatched or multiply matched paths, duplicate collection,
+        duplicate IDs or schema paths among collected policies, nonexistent
+        schema paths of collected policies and missing policies for required
+        schema fields. Reject collected policies whose instance targets overlap
+        at the same instance node, including an array wildcard and index that
+        can select the same item; disjoint object properties do not overlap.
+        Phase schema checks apply only to collected policies.
+        Report the invalid key or reference and stop without repair.
+    fields[].config:
+      type: string
+      required: true
+      purpose: Reference the project-owned field-policy file for this entry.
+      validation: >-
+        Must resolve within the config root to a file with exactly one top-level
+        key, field containing one policy mapping or fields containing a non-empty
+        list of policy mappings. Validate every policy in the file, including
+        policies not selected by path; reject extra keys in the entry and file.
+    fields[].path:
+      type: string
+      required: false
+      purpose: Select one policy by artifact-instance pointer pattern mapped to schema nodes; when absent, load all policies in file order.
+      validation: >-
+        When present, this is not literal JSON Pointer traversal into the schema:
+        it must equal the schema_path of exactly one policy in the referenced
+        file and map to phase schema nodes under the schema_path rules. Reject
+        unmatched or multiply matched paths and duplicate collection.
+  changes:
+    delta_policy:
+      type: string
+      required: true
+      purpose: Reference the project-owned delta policy.
+      validation: >-
+        Must resolve within the config root to a valid file conforming to the
+        delta_policy section. Its target must match the selected phase artifact
+        and its allowed paths must map to the selected artifact schema.
+    cr_output_path:
+      type: string
+      required: true
+      placeholders: [artifact_slug, cr_id, delta_id]
+      purpose: Set the CR output path relative to the workspace root.
+      validation: Must resolve safely within the changes boundary; linked phases of one CR resolve to the same CR path and must not collide with other outputs.
+    delta_output_path:
+      type: string
+      required: true
+      placeholders: [artifact_slug, cr_id, delta_id]
+      purpose: Set the delta output path relative to the workspace root.
+      validation: Must resolve safely within the changes boundary; each delta revision has a unique ID and path, without output collisions.
+  delta_policy:
+    delta_policy:
+      type: mapping
+      required: true
+      purpose: Define the project-owned policy for deltas targeting one artifact type.
+      validation: >-
+        The file must contain exactly one top-level key, delta_policy, whose
+        mapping contains exactly target_artifact, allowed_operations,
+        allowed_paths and rules. Reject missing or unknown keys.
+    target_artifact:
+      type: string
+      required: true
+      purpose: Identify the artifact type to which this policy applies.
+      validation: Must be non-empty and match the artifact type of each target using this policy.
+    allowed_operations:
+      type: list[string]
+      required: true
+      values: [add, replace, remove]
+      purpose: Bound the operations permitted in a delta.
+      validation: Must be a non-empty list of unique operations chosen only from add, replace and remove.
+    allowed_paths:
+      type: list[string]
+      required: true
+      purpose: Bound the artifact-instance locations permitted in a delta.
+      validation: >-
+        Must be a non-empty list of unique artifact-instance pointer patterns
+        that map to nodes in the target artifact schema using the field
+        schema_path mapping rules, including JSON Pointer escaping and array
+        wildcard or numeric index semantics. Object and array container paths
+        may also be listed. The root path '' may be allowed only for creation
+        using a single root add with an absent base; root replace and remove are
+        forbidden. Reject invalid or unmappable paths and fail closed
+        when schema mapping is ambiguous; validate the whole candidate schema.
+    rules:
+      type: list[string]
+      required: true
+      purpose: Provide additional restrictions for delta validation and publication.
+      validation: >-
+        Must be a non-empty list of non-empty declarative instructions, not executable
+        code or permission grants. Rules may only add restrictions and cannot
+        contradict or weaken core invariants, schema, approval, base revision,
+        path safety or publication requirements; reject conflicts.
+  delta:
+    delta_id:
+      type: string
+      required: true
+      purpose: Identify an immutable delta version.
+      validation: Must be a unique delta ID and remain immutable for the approved snapshot; replacement versions require a new ID and path.
+    targets:
+      type: list[mapping]
+      required: true
+      purpose: Identify each master and its ordered changes.
+      validation: >-
+        Must be non-empty; reject unknown keys and duplicate or unsafe targets.
+        Resolve each target by artifact type and stable master path to its
+        unambiguous project configuration, including its schema, delta policy,
+        source permissions and base. Reject missing or ambiguous mappings and
+        unauthorized sources, tools, reads or writes. Selection of a phase,
+        source registration, policy or approval grants no permission to touch
+        an unrelated master. Validate all targets as one candidate set and
+        apply all or none under the same verified atomic or full-recovery guard.
+        Approval covers the immutable whole delta, targets and bases.
+    targets[].target_artifact:
+      type: string
+      required: true
+      purpose: Identify the target artifact type.
+      validation: Must be non-empty and match this target's configured artifact type and delta policy target_artifact, independently of other targets.
+    targets[].master_path:
+      type: string
+      required: true
+      purpose: Identify the stable master output path.
+      validation: Must resolve safely to this target's configured stable artifact master within its configured boundary; reject unrelated or ambiguous paths and recheck before writing.
+    targets[].base:
+      type: mapping
+      required: true
+      purpose: Identify the target's starting state.
+      validation: >-
+        Must be exactly {kind: revision, revision: <non-empty revision>} for an
+        existing master or {kind: absent} for an absent master. Recheck the base
+        under the required publication guard and stop on a changed or occupied target.
+    targets[].operations:
+      type: list[mapping]
+      required: true
+      purpose: Describe ordered operations on the target artifact instance.
+      validation: >-
+        Must be non-empty. Each add or replace is exactly {op, path, value};
+        each remove is exactly {op, path}. Values must be JSON-compatible.
+        Reject unknown operations, keys, invalid or unsafe JSON Pointer instance
+        paths and operations not allowed by the target policy. Decode pointer
+        escapes per JSON Pointer; parents must exist. Apply operations sequentially
+        to a candidate copy and abort the entire candidate at the first invalid
+        operation before writing anything. For an object, add replaces an existing
+        key or creates a new key; replace and remove require an existing key. For
+        an array, add at a valid numeric index inserts before that index, including
+        the length, or uses '-' to append; replace and remove require an existing
+        index. Array indices must be canonical non-negative decimal indices.
+        Creation requires an explicit absent base and a single root path '' add
+        whose value is the full JSON-compatible object; the policy must allow root
+        creation. Root replace and remove are forbidden. Validate the whole
+        candidate against the target schema and applicable rules after operations.
+  render:
+    template:
+      type: string
+      required: true
+      purpose: Reference the project-owned Markdown template.
+      validation: Must resolve within the config root and have valid references.
+    output_path:
+      type: string
+      required: true
+      placeholders: [artifact_slug, cr_id, delta_id]
+      purpose: Set the generated Markdown path relative to the workspace root.
+      validation: Must resolve safely within the render boundary, end in .md and not collide with master, CR, delta or another artifact output.
+    format:
+      type: string
+      required: true
+      values: [markdown]
+      purpose: Select the generated output format.
+      validation: Must be markdown; generated Markdown comes from validated master and must not be tracked.
+  field:
+    id:
+      type: string
+      required: true
+      purpose: Identify the field policy.
+      validation: Must be non-empty and unique among collected policies in the phase.
+    schema_path:
+      type: string
+      required: true
+      purpose: Identify a field using an artifact-instance pointer pattern mapped to schema nodes.
+      validation: >-
+        Collected policies must resolve within the phase schema and schema paths
+        must be unique among collected policies. Unselected policies may refer
+        to other phase schemas. A path is not literal traversal into the schema:
+        object properties map to properties entries, and at an array node *
+        matches any item and maps to items; a literal numeric array index
+        selects an instance and maps to the item schema. At an object node * is
+        a literal key. JSON Pointer escaping applies: ~0 means ~ and ~1 means /.
+        Reject collected policies with overlapping targets: paths overlap when
+        they can select the same instance node in any schema-valid artifact,
+        including an array wildcard and matching index. Disjoint object
+        properties do not overlap. This check is not limited to items currently
+        present in an artifact.
+        JSON Schema defines type and requiredness. Resolve nested $ref targets
+        before descending through properties or array items; accept only strict
+        local JSON Pointer refs, reject external refs and cycles, and use
+        jsonschema for concrete instance checks. For combinators, merge allOf
+        branches only when they agree; oneOf and anyOf require exactly one concrete matching branch,
+        and not requires a concrete instance. When the mapping or branch remains
+        ambiguous, fail closed and stop for human resolution.
+    meaning:
+      type: string
+      required: true
+      purpose: Explain the field to the agent.
+      validation: Must be non-empty and must not redefine the schema type.
+    quality_criteria:
+      type: list[string]
+      required: false
+      purpose: Describe field-specific quality expectations.
+      validation: Must not contradict the authoritative schema.
+    context.include:
+      type: list[string]
+      required: false
+      purpose: Select relevant context for the field.
+      validation: References must be valid and must not grant access to sources or tools.
+    context.depends_on:
+      type: list[string]
+      required: false
+      purpose: Declare field dependencies.
+      validation: References must resolve to valid schema fields and must not form dependency cycles.
+    resolution.sources:
+      type: list[string]
+      required: true
+      purpose: Allow and order sources that may be tried for this field.
+      validation: >-
+        A field permits a source by listing its ID in resolution.sources. Each
+        external source must be registered and have platform permission;
+        framework-provided context sources may also be listed. Use the declared order. MCP access additionally
+        requires the source tool_allowlist and platform permission.
+    resolution.steps:
+      type: list[mapping]
+      required: true
+      purpose: Describe ordered declarative actions for resolving the field.
+      validation: >-
+        Must be non-empty. Each step has action instruction with a non-empty
+        instruction, or action strategy with a registered strategy reference.
+        A field allows a strategy by including its strategy reference in these steps.
+        Reject missing or unknown actions, extra keys and invalid references. Execute steps
+        in order as agent instructions, not code; strategies cannot grant access
+        or add sources outside resolution.sources or tools outside the source
+        tool_allowlist and platform permission.
+    resolution.steps[].action:
+      type: string
+      required: true
+      values: [instruction, strategy]
+      purpose: Select the kind of declarative resolution step.
+      validation: Must be instruction or strategy; reject missing or unknown actions and extra keys.
+    resolution.steps[].instruction:
+      type: string
+      required: false
+      purpose: Provide field-specific natural-language guidance for an instruction step.
+      validation: >-
+        Required and non-empty when action is instruction; forbidden when action
+        is strategy. It is declarative guidance, not executable code or a grant
+        of source, tool or write permissions.
+    resolution.steps[].strategy:
+      type: string
+      required: false
+      purpose: Reference a reusable strategy for a strategy step.
+      validation: >-
+        Required and non-empty when action is strategy; forbidden when action is
+        instruction. A registered strategy reference in resolution.steps makes
+        that strategy allowed for the field; the strategy cannot add sources
+        outside resolution.sources or tools outside the source tool_allowlist
+        and platform permission, or grant write permissions.
+    resolution.on_missing:
+      type: string
+      required: true
+      values: [needs_human]
+      purpose: Specify escalation when required evidence is missing.
+      validation: Must be needs_human; do not invent missing information.
+    resolution.on_conflict:
+      type: string
+      required: true
+      values: [needs_human]
+      purpose: Specify escalation for unresolved conflicting evidence.
+      validation: Must be needs_human; do not silently select conflicting evidence.
+    validation.semantic_rules:
+      type: list[string]
+      required: false
+      purpose: Describe semantic validation for this field.
+      validation: Rules must not contradict JSON Schema or bypass evidence requirements.
+    max_attempts:
+      type: integer
+      required: false
+      purpose: Override the phase attempt limit for this field.
+      validation: >-
+        Every policy's max_attempts, when present, must be a finite positive integer.
+        Only collected policies are compared to the current phase attempt limit;
+        unselected policies belonging to other phases must not be compared to the
+        current phase limit. For collected policies, max_attempts must be no greater
+        than the phase limit, including the initial attempt; exhaustion requires human intervention.
+  source:
+    id:
+      type: string
+      required: true
+      purpose: Identify a registered source.
+      validation: Must be non-empty and unique in the registry.
+    type:
+      type: string
+      required: true
+      values: [workspace_files, mcp]
+      purpose: Identify the source kind.
+      validation: Must be a supported source kind.
+    root:
+      type: string
+      required: false
+      purpose: Limit a workspace source to its configured root.
+      validation: Required for workspace_files; access must stay within the configured root.
+    include:
+      type: list[string]
+      required: false
+      purpose: Restrict workspace files eligible for access.
+      validation: Patterns must remain within the configured source root.
+    exclude:
+      type: list[string]
+      required: false
+      purpose: Exclude workspace files from access.
+      validation: Patterns must be valid for the configured source root.
+    capabilities:
+      type: list[string]
+      required: false
+      purpose: Declare permitted source capabilities.
+      validation: Must be supported by the source and platform; registration alone does not grant field access.
+    access:
+      type: string
+      required: false
+      default: read_only
+      purpose: Set the workspace source access mode.
+      validation: Workspace access defaults to read_only; permissions must be explicitly supported by the platform.
+    server_ref:
+      type: string
+      required: false
+      purpose: Reference an already configured MCP server.
+      validation: Required for mcp and must resolve to an available configured server.
+    tool_allowlist:
+      type: list[string]
+      required: false
+      purpose: Limit tools available through an MCP source.
+      validation: >-
+        Required for mcp; every listed tool must be valid. Access requires the source ID in the field's
+        resolution.sources, the tool in this source tool_allowlist, and platform
+        permission. There is no per-field individual tool allowlist.
+    credentials_ref:
+      type: string
+      required: false
+      purpose: Reference credentials without embedding their values.
+      validation: Must be a reference only; inline secrets are forbidden.
+  strategy_registry:
+    strategies:
+      type: list[mapping]
+      required: true
+      purpose: List strategies explicitly permitted for project field policies.
+      validation: >-
+        The registry file must contain exactly one top-level strategies list.
+        Each entry has a unique non-empty id and exactly one of framework_ref
+        or project_ref, with no extra keys. Validate every referenced strategy
+        and require its declared id to match the entry. Registration alone
+        grants no field, source, tool or write permission.
+    strategies[].id:
+      type: string
+      required: true
+      purpose: Identify the registered strategy used by field resolution steps.
+      validation: Must be non-empty, unique in the registry and equal the referenced strategy file's id.
+    strategies[].framework_ref:
+      type: string
+      required: false
+      purpose: Reference a canonical framework-owned strategy file.
+      validation: >-
+        Exactly one of framework_ref or project_ref is required. Resolve this
+        relative reference only within .hive/strategies/ to its declared
+        canonical strategy file, not relative to the project config root. Reject
+        absolute paths, traversal, missing files, symlink escapes or aliases and
+        invalid strategy documents or mismatched IDs.
+    strategies[].project_ref:
+      type: string
+      required: false
+      purpose: Reference a project-owned strategy file.
+      validation: >-
+        Exactly one of framework_ref or project_ref is required. Resolve this
+        relative reference only within the config root. Reject absolute paths,
+        traversal, missing files, symlink escapes and invalid strategy documents
+        or mismatched IDs. This project reference is not a framework_ref.
+  strategy:
+    id:
+      type: string
+      required: true
+      purpose: Identify a reusable resolution strategy.
+      validation: Must be non-empty and unique; a field allows a registered strategy by referencing it in resolution.steps.
+    purpose:
+      type: string
+      required: true
+      purpose: Describe the strategy's intended use.
+      validation: Must be non-empty.
+    instructions:
+      type: list[string]
+      required: true
+      purpose: Provide declarative agent instructions for the strategy.
+      validation: Must be non-empty; instructions are not executable code and cannot grant source, tool or write permissions.
+examples:
+  deltas:
+    context: >-
+      Structured illustrative deltas and candidate results, not executable
+      agent validation or a publication runtime. Each target uses its project
+      schema and delta policy, and approval covers the immutable snapshot.
+    requirement_creation:
+      master_path: master/requirements/login/master.yaml
+      delta:
+        delta_id: DELTA-001
+        targets:
+          - target_artifact: requirement
+            master_path: master/requirements/login/master.yaml
+            base: {kind: absent}
+            operations:
+              - op: add
+                path: ''
+                value: {summary: Add login, stakeholders: [Customers]}
+      candidate: {summary: Add login, stakeholders: [Customers]}
+    knowledge_creation:
+      master_path: master/knowledge/project.json
+      delta:
+        delta_id: DELTA-002
+        targets:
+          - target_artifact: knowledge
+            master_path: master/knowledge/project.json
+            base: {kind: absent}
+            operations:
+              - op: add
+                path: ''
+                value: {project: {name: Customer Portal}, technology: [Python]}
+      candidate: {project: {name: Customer Portal}, technology: [Python]}
+    requirement_update:
+      master_path: master/requirements/login/master.yaml
+      base_state: {summary: Add login, stakeholders: [Customers, Support]}
+      delta:
+        delta_id: DELTA-003
+        targets:
+          - target_artifact: requirement
+            master_path: master/requirements/login/master.yaml
+            base: {kind: revision, revision: rev-1}
+            operations:
+              - {op: add, path: /summary, value: Add secure login}
+              - {op: add, path: /stakeholders/1, value: Administrators}
+              - {op: add, path: /stakeholders/-, value: Auditors}
+              - {op: replace, path: /stakeholders/0, value: Users}
+              - {op: remove, path: /stakeholders/2}
+      candidate: {summary: Add secure login, stakeholders: [Users, Administrators, Auditors]}
+    multi_target_update:
+      base_states:
+        master/requirements/login/master.yaml: {summary: Add login, stakeholders: [Customers]}
+        master/knowledge/project.json: {project: {name: Customer Portal}, technology: [Python]}
+      delta:
+        delta_id: DELTA-004
+        targets:
+          - target_artifact: requirement
+            master_path: master/requirements/login/master.yaml
+            base: {kind: revision, revision: requirement-rev-1}
+            operations:
+              - {op: replace, path: /summary, value: Add secure login}
+          - target_artifact: knowledge
+            master_path: master/knowledge/project.json
+            base: {kind: revision, revision: knowledge-rev-1}
+            operations:
+              - {op: replace, path: /project/name, value: Secure Customer Portal}
+      candidates:
+        master/requirements/login/master.yaml: {summary: Add secure login, stakeholders: [Customers]}
+        master/knowledge/project.json: {project: {name: Secure Customer Portal}, technology: [Python]}
+  schema_path_mapping:
+    context: >-
+      Illustrative mappings for this concrete schema only, not executable
+      agent validation or a universal JSON Schema traversal algorithm. The
+      array wildcard matches any item; the object asterisk is a literal key.
+    schema:
+      type: object
+      properties:
+        summary:
+          type: string
+        details:
+          type: object
+          properties:
+            title:
+              type: string
+            '*':
+              type: string
+            a/b~c:
+              type: string
+        entries:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              status:
+                type: string
+    artifact:
+      summary: Overview
+      details:
+        title: Detail
+        '*': Literal key
+        a/b~c: Escaped key
+      entries:
+        - name: First
+          status: Open
+        - name: Second
+          status: Closed
+    mappings:
+      - instance_path: /summary
+        schema_pointer: /properties/summary
+      - instance_path: /details/title
+        schema_pointer: /properties/details/properties/title
+      - instance_path: /entries/*/name
+        schema_pointer: /properties/entries/items/properties/name
+      - instance_path: /entries/0/name
+        schema_pointer: /properties/entries/items/properties/name
+      - instance_path: /details/*
+        schema_pointer: /properties/details/properties/*
+      - instance_path: /details/a~1b~0c
+        schema_pointer: /properties/details/properties/a~1b~0c
+    policy_target_examples:
+      - paths: [/entries/*/name, /entries/0/name]
+        overlap: true
+      - paths: [/entries/0/name, /entries/1/name]
+        overlap: false
+      - paths: [/entries/*/name, /entries/*/status]
+        overlap: false
+      - paths: [/details/*, /details/title]
+        overlap: false
+  master_fields:
+    context: >-
+      Independent master.fields entry fragments, not catalog section keys. Each
+      assumes the referenced file exists within the config root and all its
+      policies and the phase schema satisfy the catalog contract.
+    config_only:
+      context: >-
+        fields/requirement.yaml contains valid policies loaded in file order.
+      entry:
+        config: fields/requirement.yaml
+    selected_policy:
+      context: >-
+        fields/shared.yaml contains exactly one policy with schema_path
+        /summary, which maps to /properties/summary in the phase schema.
+        This entry selects it.
+      entry:
+        config: fields/shared.yaml
+        path: /summary
+  resolution_steps:
+    context: >-
+      A field.resolution.steps fragment, not catalog section keys. The strategy
+      lookup_project_knowledge is registered and allowed for this field by the
+      strategy reference in these steps. Sources are listed in resolution.sources;
+      MCP tools also require the source tool_allowlist and platform permission.
+    steps:
+      - action: instruction
+        instruction: Identify the requested purpose and scope from the user prompt.
+      - action: strategy
+        strategy: lookup_project_knowledge
