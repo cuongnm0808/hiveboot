@@ -1,20 +1,69 @@
 # Khung Hive cho artifact
 
-Hive là tập hợp hợp đồng khai báo cho agent, không phải runtime thực thi. Xem [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), [skill artifact](skills/artifact/SKILL.md) và [hướng dẫn tiếng Anh](README.md).
+Hive là tập hợp hợp đồng khai báo cho agent, không phải runtime thực thi. Bắt đầu với [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), [skill artifact](skills/artifact/SKILL.md) và [hướng dẫn tiếng Anh](README.md).
 
 ## Cài đặt và thiết lập
 
-Đặt `.hive/` trong workspace và tạo `.hive-config/` thuộc sở hữu dự án. [Cấu hình ví dụ](../.hive-config/project.yaml) và các phase chỉ là điểm khởi đầu, không phải schema nghiệp vụ bắt buộc. Chỉ sao chép ví dụ vào vị trí mới hoặc hợp nhất có chủ đích; không ghi đè cấu hình hiện có. Chọn adapter [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md) hoặc [Kiro](adapters/kiro.md), làm theo cách gọi thủ công và kiểm tra quyền truy cập. Hai skill chuẩn `artifact` và `getting-started` nằm trong `.hive/skills/`; thư mục này không tự cài đặt skill cho nền tảng.
+Tạo `.hive-config/` thuộc sở hữu dự án và dùng catalog cùng invariants được đóng gói để định nghĩa cấu hình cần thiết. Installer không bao gồm ví dụ project config, phase, policy, template hay registry. Chọn adapter [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md) hoặc [Kiro](adapters/kiro.md); làm theo cách gọi thủ công và kiểm tra quyền truy cập. Hai skill chuẩn `artifact` và `getting-started` vẫn nằm trong `.hive/skills/`. Với agent được chọn, installer tạo hai wrapper skill native mỏng trỏ tới skill chuẩn; chưa xác minh nền tảng có tự phát hiện hoặc nạp chúng hay không.
 
-Để bật onboarding knowledge cho dự án mới, sao chép [knowledge.schema.json](defaults/knowledge.schema.json) vào `.hive-config/schema/knowledge.schema.json` và [knowledge-fields.yaml](defaults/knowledge-fields.yaml) vào `.hive-config/fields/knowledge.yaml`. Tạo thư mục cha nếu cần, không ghi đè chỉnh sửa của dự án. Các bản sao phải độc lập và có thể chỉnh sửa, không phải liên kết tới mặc định của framework. Cấu hình [phase knowledge](../.hive-config/phases/knowledge.yaml), delta policy, template và registry trước khi sử dụng.
+### Cài đặt bằng GitHub installer
+
+Installer yêu cầu Node.js 20+, npm, kết nối mạng và quyền truy cập repository GitHub; hỗ trợ Linux, macOS và Windows. Đường dẫn ghi theo kế hoạch từ chối thành phần symlink; symlink legacy được giữ lại và cảnh báo. Installer kiểm tra lại đường dẫn trước khi ghi và xóa legacy. API filesystem portable của Node không thể gắn mọi thao tác với thư mục cha đã xác thực, vì vậy việc thay thế thư mục/đường dẫn đồng thời giữa bước kiểm tra và thao tác filesystem vẫn có thể chuyển hướng thao tác ghi hoặc xóa. Không chạy cài đặt khi tiến trình khác đang thay đổi các thư mục đích. Chạy tại thư mục gốc của dự án đích:
+
+```sh
+npx github:cuongnm0808/hiveboot init
+```
+
+Chế độ tương tác cho phép chọn agent, quyết định ghi đè hay bỏ qua từng file xung đột, đồng thời hỏi riêng có xóa từng integration cũ khớp chính xác hay không. Với automation:
+
+```sh
+npx github:cuongnm0808/hiveboot init --non-interactive --agents copilot,claude --on-conflict error
+```
+
+Chế độ không tương tác mặc định dùng `error`: xung đột sẽ dừng cài đặt trước khi ghi file. `skip` giữ nguyên file xung đột, cài các file khác và cảnh báo cài đặt có thể chưa đầy đủ. `overwrite` chỉ thay thế các file khác nội dung trong kế hoạch trên Linux và macOS. Trên Windows, thao tác ghi đè file hiện có bị từ chối vì API filesystem portable của Node.js không thể giữ ACL hiện tại khi thay thế atomic; vẫn có thể cài file mới. File giống hệt được giữ nguyên. Integration cũ của agent chỉ bị xóa nếu nội dung byte khớp chính xác định dạng installer trước đây. Chế độ không tương tác mặc định giữ lại và cảnh báo; `--remove-legacy` cho phép xóa các file khớp, còn chế độ tương tác hỏi riêng từng file phù hợp. File đã chỉnh sửa, là symlink hoặc không được hỗ trợ sẽ được giữ lại và cảnh báo. Installer cài `.hive/`, hai bản sao độc lập của knowledge defaults và hai wrapper skill native cho mỗi agent được chọn. Installer không sao chép cấu hình dự án còn lại, không chạy onboarding, không cấp quyền cho agent và không bảo đảm agent tự phát hiện hoặc nạp wrapper. Cách cài thủ công vẫn được hỗ trợ.
+
+Để bật onboarding knowledge, installer có thể sao chép [knowledge.schema.json](defaults/knowledge.schema.json) tới `.hive-config/schema/knowledge.schema.json` và [knowledge-fields.yaml](defaults/knowledge-fields.yaml) tới `.hive-config/fields/knowledge.yaml`. Khi cài thủ công, có thể sao chép các file này tới cùng đích. Đây là các mặc định độc lập có thể chỉnh sửa, không phải cấu hình dự án hoàn chỉnh. Tạo phase, delta policy, template, project descriptor và registry theo catalog trước khi sử dụng.
 
 ## Cấu hình dự án
 
-Trong [project.yaml](../.hive-config/project.yaml), `config_root` chọn gốc cấu hình dự án; `sources` trỏ tới `sources.yaml` và `strategies` trỏ tới `strategies.yaml`. Tùy chỉnh đồng bộ `master_boundary`, `changes_boundary`, `render_boundary` với `master.output_path`, `changes.cr_output_path`, `changes.delta_output_path` và `render.output_path` của phase. Các boundary phải tách biệt, không lồng nhau sau khi giải quyết đường dẫn và symlink; `~temp/` luôn nằm trong workspace. Đầu ra bên ngoài cần `allow_external_output` được bật rõ ràng, boundary tương ứng và quyền của nền tảng. Kiểm tra đường dẫn an toàn, đích duy nhất, phần mở rộng và chỉ dùng placeholder `artifact_slug`, `cr_id`, `delta_id` theo catalog.
+### Context và phase quy trình dự án
 
-Dự án sở hữu JSON Schema trong config root: schema quy định kiểu, cấu trúc và trường bắt buộc cho master JSON hoặc YAML. [Phase requirements](../.hive-config/phases/requirements.yaml) mẫu dùng YAML; knowledge dùng JSON. Trong `master.fields`, mỗi `config` trỏ tới file policy; không có `path` thì nạp mọi policy theo thứ tự file, còn `path` chọn một `schema_path` tương ứng. Mỗi field có `resolution.sources` theo thứ tự và `resolution.steps` gồm các action `instruction` hoặc `strategy` theo thứ tự. Giới hạn `max_attempts` bao gồm lần đầu và kiểm tra giới hạn field và phase.
+`getting-started` có thể bootstrap dự án mới từ
+[config.yaml](config-definitions/config.yaml) mà không cần knowledge master.
+Agent đề xuất các bản sao schema, field policy và định nghĩa workflow thuộc dự
+án, không trực tiếp ghi chúng. Với dự án mới, đề xuất đồng thời project
+descriptor có `project.workflow`, tham chiếu và nội dung source registry,
+strategy registry cùng cấu hình artifact cần thiết. Mỗi đích chưa tồn tại
+dùng absent-base; file hiện có dùng revision chính xác. Installer vẫn chỉ cài các knowledge defaults đã
+có. Để bật, khai báo `project.workflow` với `definition`, `schema` và `fields`
+trỏ vào config root đã chọn. Dự án được tùy chỉnh schema, nguồn, policy và tiêu
+chí nhưng không thể vô hiệu hóa invariant an toàn. Mỗi field cần bằng chứng
+được phép hoặc một câu hỏi tập trung; không tự bịa giá trị.
 
-Đăng ký nguồn ngoài trong [sources.yaml](../.hive-config/sources.yaml) và strategy trong [strategies.yaml](../.hive-config/strategies.yaml). Ví dụ đăng ký `project_knowledge` chỉ đọc và `lookup_project_knowledge` qua `framework_ref`; field vẫn phải cho phép nguồn và tham chiếu strategy riêng. Các nguồn dựng sẵn `user_prompt` và `project_context` cũng phải được field cho phép. MCP còn cần `tool_allowlist` của nguồn và quyền thực tế của nền tảng. Đăng ký không cấp quyền; không đưa thông tin xác thực hoặc bí mật vào cấu hình, bằng chứng, prompt, đầu ra hay checkpoint.
+Dự án chỉ dùng artifact có thể yêu cầu bật workflow một cách tường minh.
+Đề xuất các file workflow độc lập cùng thay đổi `project.workflow` trong
+project descriptor hiện có, giữ nguyên các field và artifact hiện tại; vẫn áp
+dụng quy trình duyệt và apply có guard. Không tự động bật workflow.
+
+Phase quy trình dự án tách biệt phase artifact, có dependency và nhiều artifact,
+output, gate và acceptance ở cả hai mức. Mọi output và tiêu chí phải đạt dựa
+trên bằng chứng được phép, sau đó người có thẩm quyền duyệt snapshot chính xác.
+Thay đổi cấu hình, output, bằng chứng hoặc dependency liên quan làm approval
+mất hiệu lực. Dự án không khai báo `project.workflow` giữ nguyên workflow
+artifact hiện tại.
+
+Thay đổi cấu hình, schema và policy dùng
+[workflow đề xuất cấu hình](workflow/configuration.yaml) riêng, không dùng
+CR/delta artifact. Approval gắn với nội dung, base và toàn bộ dependency đã
+kiểm tra. Apply yêu cầu guard, isolation, atomic hoặc phục hồi đầy đủ, kết quả
+bền vững và đối soát đã xác minh; nếu không thì dừng. Xem thêm
+[workflow phase](workflow/project-phases.yaml). Hợp đồng khai báo và test tĩnh
+không chứng minh agent thực thi, có quyền, isolation, atomic hay khả năng phục
+hồi; tiêu chí không phải lệnh và không được chạy.
+
+Tạo các file dự án cần thiết trong `.hive-config/`, dùng [catalog](config-definitions/catalog.yaml) làm tài liệu cấu hình chuẩn và [invariants](config-definitions/invariants.yaml) để kiểm tra ràng buộc an toàn. Tối thiểu, định nghĩa config root và boundary đầu ra, schema và phase sẽ dùng, policy giải quyết field, cùng source hoặc strategy mà phase cần. Hai knowledge defaults chỉ là đầu vào có thể chỉnh sửa cho knowledge phase, không thay thế việc định nghĩa phase hoặc policy.
+
+Kiểm tra boundary đầu ra tách biệt, không lồng nhau; đường dẫn và đích tuân thủ catalog, chỉ dùng placeholder được tài liệu hóa. Đầu ra bên ngoài cần cấu hình tường minh và quyền thực tế của nền tảng. Giới hạn số lần thử và kiểm tra giới hạn của field và phase. Đăng ký source hay strategy không cấp quyền truy cập; MCP còn cần allowlist và quyền thực tế của nền tảng. Không đưa thông tin xác thực hoặc bí mật vào cấu hình, bằng chứng, prompt, đầu ra hay checkpoint.
 
 ## Onboarding và giải quyết field
 
@@ -32,13 +81,6 @@ Chỉ build Markdown khi có yêu cầu, từ master hiện tại đã kiểm tr
 
 ## Kiểm thử và giới hạn
 
-Từ gốc dự án, cài dependencies Node.js và chạy:
+Runtime và test dùng TypeScript; `npm run typecheck` chạy `tsc --noEmit`, còn `npm run test:runtime` chạy kiểm thử runtime.
 
-```sh
-npm install
-npm test
-```
-
-Runtime và test dùng TypeScript; `npm run typecheck` chạy `tsc --noEmit`, còn `npm test` chạy cả hai file test qua `tsx`.
-
-Các test kiểm tra file khai báo, liên kết cục bộ và runtime Node.js, không chứng minh hành vi agent, quyền công cụ hay atomicity. Agent conformance là công việc riêng của Task 7; khả năng chưa có điều kiện kiểm tra vẫn chưa được xác minh.
+Các test kiểm tra file khai báo, liên kết cục bộ và runtime Node.js, không chứng minh hành vi agent, quyền công cụ hay atomicity. Agent conformance là công việc riêng; khả năng chưa có điều kiện kiểm tra vẫn chưa được xác minh.

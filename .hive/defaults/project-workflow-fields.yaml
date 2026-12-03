@@ -1,0 +1,26 @@
+fields:
+  - id: phases
+    schema_path: /phases
+    required: true
+    meaning: Project workflow phase list.
+    resolution: &resolution
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: Resolve this field from permitted evidence; ask one focused question if missing or conflicting, never invent a value.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
+  - {id: phase_id, schema_path: /phases/*/id, required: true, meaning: Phase identity., resolution: *resolution, max_attempts: 2}
+  - {id: phase_dependencies, schema_path: /phases/*/depends_on, required: true, meaning: Phase dependency identities., resolution: *resolution, max_attempts: 2}
+  - {id: phase_artifacts, schema_path: /phases/*/artifacts, required: true, meaning: Phase artifact list., resolution: *resolution, max_attempts: 2}
+  - {id: phase_gates, schema_path: /phases/*/quality_gates, required: true, meaning: Phase quality criteria., resolution: *resolution, max_attempts: 2}
+  - {id: phase_acceptance, schema_path: /phases/*/acceptance, required: true, meaning: Phase acceptance criteria., resolution: *resolution, max_attempts: 2}
+  - {id: artifact_id, schema_path: /phases/*/artifacts/*/id, required: true, meaning: Artifact identity., resolution: *resolution, max_attempts: 2}
+  - {id: artifact_config, schema_path: /phases/*/artifacts/*/artifact_config, required: true, meaning: Artifact configuration reference., resolution: *resolution, max_attempts: 2}
+  - {id: artifact_outputs, schema_path: /phases/*/artifacts/*/outputs, required: true, meaning: Required outputs and schemas or criteria., resolution: *resolution, max_attempts: 2}
+  - {id: output_path, schema_path: /phases/*/artifacts/*/outputs/*/path, required: true, meaning: Required output path., resolution: *resolution, max_attempts: 2}
+  - {id: output_schema, schema_path: /phases/*/artifacts/*/outputs/*/schema, required: false, meaning: Optional output schema reference., resolution: *resolution, max_attempts: 2}
+  - {id: output_criteria, schema_path: /phases/*/artifacts/*/outputs/*/criteria, required: false, meaning: Output validation criteria., resolution: *resolution, max_attempts: 2}
+  - {id: artifact_gates, schema_path: /phases/*/artifacts/*/quality_gates, required: true, meaning: Artifact quality criteria., resolution: *resolution, max_attempts: 2}
+  - {id: artifact_acceptance, schema_path: /phases/*/artifacts/*/acceptance, required: true, meaning: Artifact acceptance criteria., resolution: *resolution, max_attempts: 2}

@@ -2,9 +2,9 @@
 
 ## Invocation
 
-Open the project in Kiro and use its agent chat with workspace access. Manual invocation: explicitly ask the agent to read [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) for artifact work or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) for onboarding, then follow their referenced contracts. Provide the file as context if needed and confirm all required contracts were read. If access is unavailable, provide complete relevant context in chat or stop.
+The installer writes two thin native-format wrapper skills for the selected agent: `.kiro/skills/hive-artifact/SKILL.md` and `.kiro/skills/hive-getting-started/SKILL.md`. Each wrapper points to its canonical skill under `.hive/skills/`, its referenced contracts, and the selected project configuration root. Actual Kiro discovery and loading of this location has not been verified; do not assume the wrappers are automatically active.
 
-The native loading mechanism is `.kiro/steering` steering files; this adapter does not create or install them. This is a manual chat request, not a claim that native skill wrappers exist or that `.hive/skills/` is automatically discovered.
+Manual invocation: open the project in Kiro with verified workspace access and ask the agent to open the corresponding wrapper, then read the canonical [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) skill, every referenced contract, and the selected project configuration. Confirm the files were read. If access is unavailable, provide the complete relevant context in chat or stop.
 
 ## Capabilities
 

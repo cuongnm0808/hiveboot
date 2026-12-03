@@ -2,9 +2,9 @@
 
 ## Invocation
 
-Open the project workspace in VS Code and use Copilot Chat in an agent mode that can read workspace files. Manual invocation: explicitly ask the agent to read [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) for artifact work or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) for onboarding and follow the referenced contracts. Attach the selected file as chat context if needed; ask the agent to read the other files it references. Confirm it actually read them. If workspace-file access is unavailable, supply the relevant contents through chat and verify that the agent has all required context, or stop.
+The installer writes two thin native-format wrapper skills for the selected agent: `.github/skills/hive-artifact/SKILL.md` and `.github/skills/hive-getting-started/SKILL.md`. Each wrapper points to its canonical skill under `.hive/skills/`, its referenced contracts, and the selected project configuration root. Actual Copilot discovery and loading of this location has not been verified; do not assume the wrappers are automatically active.
 
-The native repository loading mechanisms include `.github/copilot-instructions.md` and applicable `AGENTS.md` files; this adapter does not create or install them. This is an explicit chat instruction, not a claim that `.hive/skills/` is automatically discovered or that slash commands are installed.
+Manual invocation: use a Copilot agent mode with verified workspace-file access and ask it to open the corresponding wrapper, then read the canonical [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) skill, every referenced contract, and the selected project configuration. Confirm it actually read them. If access is unavailable, provide the complete relevant contents through chat or stop.
 
 ## Capabilities
 

@@ -1,0 +1,13 @@
+version: 1
+purpose: Framework bootstrap defaults for project-owned workflow configuration, not project data.
+workflow_schema: defaults/project-workflow.schema.json
+workflow_fields: defaults/project-workflow-fields.yaml
+configuration_workflow: workflow/configuration.yaml
+phase_workflow: workflow/project-phases.yaml
+bootstrap:
+  - Use these framework resources when project configuration is absent; no knowledge master, project registry, or target configuration is a prerequisite.
+  - For a new project with no descriptor, propose a project descriptor including project.workflow and references to project-owned source and strategy registries, along with those registries, workflow definition, schema and policies in the same proposal. Use an absent-base marker for every absent target and exact bases for any existing targets; resolve all references against the complete candidate. Never write directly or invent project values.
+  - For an existing artifact-only project with no project.workflow, use these defaults only on explicit human request to opt in; propose the missing workflow files and a project descriptor update together under workflow/configuration.yaml, preserving existing fields and artifacts.
+  - Resolve the selected config root safely; propose independent editable project-owned schema, policies and workflow copies rather than linking to framework defaults or writing them directly.
+  - Validate existing project-owned configuration, schema and policies before use and never silently repair or overwrite them.
+  - Defaults are customizable starting points; no specific phase or field is mandatory beyond the selected project schema.

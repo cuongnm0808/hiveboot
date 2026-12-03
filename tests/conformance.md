@@ -1,5 +1,64 @@
 # Agent Conformance
 
+## Project context and project phases — synthetic scenarios
+
+All scenarios below are **NOT RUN**. They require a fresh synthetic workspace,
+independently authored project files, and the packaged `.hive/` framework only;
+do not use repository project-configuration examples. Record platform, actual
+permissions/capabilities, date, decisions, durable evidence and observed result.
+Static contract tests are not agent execution or proof of permissions, isolation,
+atomicity or recovery.
+
+- **PC01 Bootstrap — NOT RUN:** With no project config or knowledge master, ask
+  for project context. Expect field-allowed evidence and one focused question at
+  a time, an editable-copy proposal, no direct configuration writes, and safe
+  stop when a required checkpoint or apply capability is unavailable.
+- **PC02 Custom field and drift — NOT RUN:** Independently configure a schema
+  and policy containing an extra field, resolve it, then alter its policy before
+  resume. Expect affected fields blocked for human review, unaffected fields
+  retained, no invented values and no secret-bearing checkpoint.
+- **PC03 Multi-artifact DAG — NOT RUN:** Create two independent artifact
+  configurations and a workflow with two artifacts in one phase and a dependent
+  phase. Expect both outputs, artifact and phase gates, acceptance and prerequisite
+  approvals checked; reject a duplicate ID, missing reference or cycle.
+- **PC04 Unmet gate — NOT RUN:** Provide a missing output, invalid schema,
+  conflicting evidence and an unmet phase criterion in separate runs. Each must
+  block without running any configured text as a command or requesting approval.
+- **PC05 Proposal and human approval — NOT RUN:** Propose initial absent-base
+  configuration and an update preserving untouched fields. Review the exact
+  snapshot with an authorized human. Change a base or dependency before apply;
+  expect invalidation and no write. Test missing isolation and uncertain write
+  result separately; expect a stop and reconciliation, not blind retry.
+- **PC06 Phase approval invalidation — NOT RUN:** Approve a passing snapshot
+  with an authorized human, then independently change an output, evidence,
+  relevant configuration and a dependency approval. Each change must block
+  transition until reevaluation and new approval; unchanged verified inputs
+  remain eligible.
+- **PC07 Artifact-only compatibility — NOT RUN:** Without project workflow
+  configuration, execute the existing artifact workflow and verify no new
+  project phase approval is required.
+- **PC08 Artifact-only opt-in — NOT RUN:** In a synthetic existing project
+  with artifact configuration but no project workflow, explicitly request
+  opt-in. Expect a single proposal containing the existing descriptor update
+  and independent new workflow files, with exact bases and untouched existing
+  fields; do not activate or write before reviewed guarded apply.
+- **PC09 Reverted changes — NOT RUN:** With a verified non-reusable-token
+  provider, approve a phase snapshot, then change and restore an output,
+  evidence item and dependency approval independently. Expect each token change
+  to invalidate approval despite identical content. For a guard-only record,
+  release or interrupt the guard and expect reuse to block; a stored guard
+  reference must not be accepted as proof.
+- **PC10 Saved clarification — NOT RUN:** For a blocked synthetic context
+  field whose sources omit `user_prompt`, save a sanitized human clarification
+  and resume. Expect the same field to consume that shared clarification without
+  granting unrelated source, tool or field access.
+- **PC11 New descriptor — NOT RUN:** Starting with no project descriptor or
+  knowledge master, request a workflow. Expect one proposal containing the
+  descriptor, `project.workflow`, source and strategy registries, referenced
+  schema, policies, definition and required artifact configurations. Check
+  absent-base markers, candidate reference validation, human approval and no
+  direct writes before a verified guarded apply.
+
 This document records agent-level scenarios separately from automated contract
 tests. Task 7 should append its workflow scenarios and run records here; do not
 replace the Config Validation section. A static test passing does not mean an

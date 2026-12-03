@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object", "additionalProperties": false,
+  "required": ["run_id", "user_scope", "config_root", "workflow_context", "run_state", "field_states", "omitted_field_paths", "field_path", "current_action", "action_state", "action_result_references", "retry_count", "evidence_references", "clarification", "original_prompt", "shared_context", "config_fingerprint", "schema_contribution_fingerprints", "policy_fingerprints", "target_bases", "resolved_values", "dependencies", "validator_results", "proposal_id", "integrity"],
+  "properties": {
+    "run_id": { "$ref": "#/$defs/text" }, "user_scope": { "$ref": "#/$defs/text" },
+    "config_root": { "$ref": "#/$defs/text" }, "workflow_context": { "$ref": "#/$defs/text" },
+    "run_state": { "enum": ["running", "needs_human", "completed", "failed"] },
+    "field_states": { "type": "object", "additionalProperties": { "enum": ["pending", "in_progress", "blocked", "resolved", "failed"] } },
+    "omitted_field_paths": { "type": "array", "items": { "type": "string", "pattern": "^/" } },
+    "field_path": { "type": "string", "pattern": "^/" }, "current_action": { "$ref": "#/$defs/text" },
+    "action_state": { "enum": ["not_started", "in_progress", "completed", "uncertain"] },
+    "action_result_references": { "$ref": "#/$defs/references" }, "retry_count": { "type": "integer", "minimum": 0 },
+    "evidence_references": { "$ref": "#/$defs/references" }, "clarification": { "type": ["object", "null"] },
+    "original_prompt": { "type": "string" }, "shared_context": { "type": "object" },
+    "config_fingerprint": { "$ref": "#/$defs/text" },
+    "schema_contribution_fingerprints": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
+    "policy_fingerprints": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
+    "target_bases": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["path", "base"], "properties": { "path": { "$ref": "#/$defs/text" }, "base": { "$ref": "#/$defs/base" } } } },
+    "resolved_values": { "type": "object" }, "dependencies": { "type": "object" }, "validator_results": { "type": "object" },
+    "proposal_id": { "oneOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+    "integrity": { "type": "object", "additionalProperties": false, "required": ["algorithm", "digest"], "properties": { "algorithm": { "const": "sha256" }, "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "references": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "base": { "oneOf": [
+      { "type": "object", "additionalProperties": false, "required": ["kind"], "properties": { "kind": { "const": "absent" } } },
+      { "type": "object", "additionalProperties": false, "required": ["kind", "revision"], "properties": { "kind": { "const": "revision" }, "revision": { "$ref": "#/$defs/text" } } }
+    ] }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object", "additionalProperties": false,
+  "required": ["proposal_id", "targets", "snapshot_digest", "validation_dependencies", "validation_results", "state"],
+  "properties": {
+    "proposal_id": { "$ref": "#/$defs/text" },
+    "targets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/target" } },
+    "snapshot_digest": { "$ref": "#/$defs/text" },
+    "validation_dependencies": { "type": "array", "items": { "$ref": "#/$defs/dependency" } },
+    "validation_results": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+    "state": { "enum": ["draft", "validated", "approved", "rejected", "applied", "uncertain"] },
+    "approval": { "$ref": "#/$defs/approval" }
+  },
+  "allOf": [{ "if": { "properties": { "state": { "enum": ["approved", "applied"] } } }, "then": { "required": ["approval"] } }],
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "base": { "oneOf": [
+      { "type": "object", "additionalProperties": false, "required": ["kind"], "properties": { "kind": { "const": "absent" } } },
+      { "type": "object", "additionalProperties": false, "required": ["kind", "revision"], "properties": { "kind": { "const": "revision" }, "revision": { "$ref": "#/$defs/text" } } }
+    ] },
+    "operation": { "oneOf": [
+      { "type": "object", "additionalProperties": false, "required": ["op", "path", "value"], "properties": { "op": { "enum": ["add", "replace"] }, "path": { "type": "string" }, "value": {} } },
+      { "type": "object", "additionalProperties": false, "required": ["op", "path"], "properties": { "op": { "const": "remove" }, "path": { "type": "string" } } }
+    ] },
+    "target": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "base", "operations", "proposed_content_digest", "proposed_content"],
+      "properties": {
+        "path": { "$ref": "#/$defs/text" }, "base": { "$ref": "#/$defs/base" },
+        "operations": { "type": "array", "items": { "$ref": "#/$defs/operation" } },
+        "proposed_content_digest": { "$ref": "#/$defs/text" }, "proposed_content": { "type": "string" }
+      }
+    },
+    "dependency": {
+      "type": "object", "additionalProperties": false, "required": ["path", "base", "recheck"],
+      "properties": {
+        "path": { "$ref": "#/$defs/text" }, "base": { "$ref": "#/$defs/base" },
+        "recheck": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "reference"],
+          "properties": { "kind": { "enum": ["revision", "digest", "absence", "membership", "authority"] }, "reference": { "$ref": "#/$defs/text" } }
+        }
+      }
+    },
+    "approval": {
+      "type": "object", "additionalProperties": false, "required": ["reviewer", "authority", "snapshot_digest", "decision", "reviewed_at"],
+      "properties": {
+        "reviewer": { "$ref": "#/$defs/text" },
+        "authority": {
+          "type": "object", "additionalProperties": false, "required": ["basis", "evidence_reference"],
+          "properties": { "basis": { "$ref": "#/$defs/text" }, "evidence_reference": { "$ref": "#/$defs/text" } }
+        },
+        "snapshot_digest": { "$ref": "#/$defs/text" }, "decision": { "const": "approved" }, "reviewed_at": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

@@ -3,6 +3,15 @@ purpose: Declarative run state, checkpoint, resume and retention instructions.
 run_states: [running, needs_human, completed, failed]
 field_states: [pending, in_progress, blocked, resolved, failed]
 action_states: [not_started, in_progress, completed, uncertain]
+context_run:
+  purpose: Independent project configuration resolution; not an artifact run or knowledge-master prerequisite.
+  schema: .hive/schemas/context-checkpoint.schema.json
+  identity: [run_id, user_scope, config_root, workflow_context]
+  checkpoint_fields: [run_id, user_scope, config_root, workflow_context, run_state, field_states, omitted_field_paths, field_path, current_action, action_state, action_result_references, retry_count, evidence_references, clarification, original_prompt, shared_context, config_fingerprint, schema_contribution_fingerprints, policy_fingerprints, target_bases, resolved_values, dependencies, validator_results, proposal_id, integrity]
+  instructions:
+    - Use a separate context-run checkpoint shape; do not invent artifact_id or artifact phase_id to satisfy the artifact checkpoint schema. Validate all required context fields, types, action-state consistency, identity and whole-payload integrity before restore.
+    - Apply the same scoped path, permission, durability, safe evidence, action uncertainty, retention, recovery and no-secret rules below to context checkpoints. Persist target bases as exact revisions or explicit absence markers.
+    - Resume only the selected run and config root; validate current config, schemas and policies before resolving. Compare field contributions, policies and dependency membership, block affected fields on drift and ask a human, preserving unaffected values. Never infer missing checkpoint state or replay an uncertain action.
 transitions:
   - Start a run as running with selected fields pending; mark the current field in_progress when work starts.
   - Mark a field resolved only after validation. Missing evidence always blocks the field and sets the run needs_human per resolution.on_missing; checkpoint and ask the human. Conflicting evidence also blocks the field and sets the run needs_human; conflicts require resolution and must never be skipped. Only after the human explicitly confirms unknown or chooses omission, when the field is schema optional and there is no unresolved conflict, record the clarification and record the omission as schema-valid at field-level without inventing a value or substituting null. Required fields remain blocked until the missing value is supplied; schema-disallowed omissions remain blocked. Also block when retries require intervention or an affected field needs drift review.

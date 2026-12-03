@@ -2,9 +2,9 @@
 
 ## Invocation
 
-Open the project in Cursor and use its agent chat with workspace access. Manual invocation: ask the agent to read [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) for artifact work or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) for onboarding, then follow the referenced contracts. Add the chosen file to chat context if needed and confirm the agent read the referenced contracts. If file access is unavailable, supply complete relevant context in chat or stop.
+The installer writes two thin native-format wrapper skills for the selected agent: `.cursor/skills/hive-artifact/SKILL.md` and `.cursor/skills/hive-getting-started/SKILL.md`. Each wrapper points to its canonical skill under `.hive/skills/`, its referenced contracts, and the selected project configuration root. Actual Cursor discovery and loading of this location has not been verified; do not assume the wrappers are automatically active.
 
-The native loading mechanisms include `.cursor/rules` rule files and applicable `AGENTS.md` files; this adapter does not create or install them. This uses an explicit chat request; no native wrapper, slash command, or automatic discovery of `.hive/skills/` is installed by this adapter.
+Manual invocation: open the project in Cursor with verified workspace access and ask the agent to open the corresponding wrapper, then read the canonical [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) skill, every referenced contract, and the selected project configuration. Confirm the files were read. If access is unavailable, provide the complete relevant context or stop.
 
 ## Capabilities
 

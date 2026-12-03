@@ -181,45 +181,115 @@ function resolveCombinators(schema: JsonValue, root: JsonSchema, instancePointer
 
 function encodePointerToken(token: string): string { return token.replace(/~/g, '~0').replace(/\//g, '~1'); }
 
-export function instancePointerToSchemaPointer(instancePointer: string, rootSchema: JsonSchema, instance?: JsonValue): string {
+function childLocations(
+  root: JsonSchema, location: string, token: string, array: boolean,
+  nodeInstance: JsonValue | undefined, active = new Set<string>(),
+): string[] {
+  if (active.has(location)) throw new ValueError('$ref cycle');
+  const next = new Set(active); next.add(location);
+  const node = pointerGet(root as JsonValue, location);
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return [];
+  const record = node as Record<string, JsonValue>;
+  const found: string[] = [];
+  if (array && Object.prototype.hasOwnProperty.call(record, 'items')) found.push(`${location}/items`);
+  if (!array && record.properties && typeof record.properties === 'object' && !Array.isArray(record.properties)
+    && Object.prototype.hasOwnProperty.call(record.properties, token)) {
+    found.push(`${location}/properties/${encodePointerToken(token)}`);
+  }
+  if (Object.prototype.hasOwnProperty.call(record, '$ref')) {
+    const ref = record.$ref;
+    if (typeof ref !== 'string') throw new TypeError('$ref must be a string');
+    if (!ref.startsWith('#')) throw new ValueError('external $ref is unresolved');
+    if (ref !== '#' && !ref.startsWith('#/')) throw new ValueError('local $ref must be an empty fragment or JSON Pointer');
+    found.push(...childLocations(root, ref.slice(1), token, array, nodeInstance, next));
+  }
+  for (const keyword of ['allOf', 'oneOf', 'anyOf']) {
+    const branches = record[keyword];
+    if (branches === undefined) continue;
+    if (!Array.isArray(branches)) throw new ValueError(`${keyword} must be an array`);
+    if (keyword !== 'allOf' && nodeInstance === undefined) throw new ValueError(`ambiguous ${keyword}: no concrete instance`);
+    const selected = branches.map((branch, index) => ({ branch, index }))
+      .filter(({ branch }) => keyword === 'allOf' || ajvValidate(branch, root, nodeInstance as JsonValue));
+    if (keyword !== 'allOf' && selected.length !== 1) throw new ValueError(`ambiguous ${keyword}: expected exactly one concrete match`);
+    for (const { index } of selected) found.push(...childLocations(root, `${location}/${keyword}/${index}`, token, array, nodeInstance, next));
+  }
+  return [...new Set(found)];
+}
+
+export interface InstanceSchemaMapping {
+  schemaPointers: string[];
+  schema: JsonValue;
+}
+
+export function instancePointerToSchemaMapping(
+  instancePointer: string,
+  rootSchema: JsonSchema,
+  instance?: JsonValue,
+): InstanceSchemaMapping {
   if (typeof rootSchema !== 'object' || rootSchema === null || Array.isArray(rootSchema)) throw new TypeError('root_schema must be an object');
   if (typeof instancePointer !== 'string' || (!instancePointer.startsWith('/') && instancePointer !== '')) throw new ValueError('invalid instance JSON Pointer');
   const tokens = decodePointer(instancePointer);
-  let schema: JsonValue = rootSchema;
-  let schemaPointer = '';
+  let schemaPointers = [''];
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
-    const nodePointer = '/' + tokens.slice(0, index).map(encodePointerToken).join('/');
-    schema = resolveCombinators(schema, rootSchema, nodePointer, instance);
-    if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
-      const record = schema as Record<string, JsonValue>;
-      if (record.properties && typeof record.properties === 'object' && !Array.isArray(record.properties) && Object.prototype.hasOwnProperty.call(record.properties, token)) {
-        schemaPointer += '/properties/' + encodePointerToken(token);
-        schema = (record.properties as Record<string, JsonValue>)[token];
-        continue;
+    const nodePointer = index === 0 ? '' : '/' + tokens.slice(0, index).map(encodePointerToken).join('/');
+    const nextLocations = new Set<string>();
+    for (const schemaPointer of schemaPointers) {
+      const schema = resolveCombinators(pointerGet(rootSchema, schemaPointer), rootSchema, nodePointer, instance);
+      if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
+        const array = (schema as Record<string, JsonValue>).type === 'array';
+        if (array && token !== '*' && !/^(0|[1-9]\d*)$/.test(token)) {
+          throw new ValueError('array instance pointer requires a canonical numeric index or wildcard');
+        }
+        for (const location of childLocations(
+          rootSchema,
+          schemaPointer,
+          token,
+          array,
+          getInstance(instance, nodePointer),
+        )) {
+          nextLocations.add(location);
+        }
       }
-      if (record.type === 'array') {
-        if (token !== '*' && !/^\d+$/.test(token)) throw new ValueError('array instance pointer requires numeric index or wildcard');
-        if (!record.items) throw new ValueError('missing array items schema');
-        schemaPointer += '/items'; schema = resolveRefNode(record.items, rootSchema);
-        continue;
-      }
-      if (token === '*' && typeof record === 'object') { schemaPointer += '/properties/*'; continue; }
     }
-    throw new ValueError(`missing schema property: ${token}`);
+    if (nextLocations.size === 0) throw new ValueError(`missing schema property: ${token}`);
+    schemaPointers = [...nextLocations];
   }
-  resolveCombinators(schema, rootSchema, instancePointer, instance);
-  return schemaPointer || '';
+  const resolvedSchemas = schemaPointers.map((schemaPointer) => (
+    resolveCombinators(pointerGet(rootSchema, schemaPointer), rootSchema, instancePointer, instance)
+  ));
+  const mergedSchema = resolvedSchemas.reduce((merged, current) => mergeSchemas(merged, current));
+  return { schemaPointers, schema: mergedSchema };
 }
 
-export function instancePointerOverlaps(left: string, right: string): boolean {
-  const leftTokens = decodePointer(left === '' ? '/' : left);
-  const rightTokens = decodePointer(right === '' ? '/' : right);
-  const length = Math.max(leftTokens.length, rightTokens.length);
-  for (let i = 0; i < length; i++) {
-    if (i >= leftTokens.length || i >= rightTokens.length) return true;
-    if (leftTokens[i] === '*' || rightTokens[i] === '*') continue;
-    if (leftTokens[i] !== rightTokens[i]) return false;
+export function instancePointerToSchemaPointer(
+  instancePointer: string,
+  rootSchema: JsonSchema,
+  instance?: JsonValue,
+): string {
+  return instancePointerToSchemaMapping(instancePointer, rootSchema, instance).schemaPointers[0] || '';
+}
+
+export function instancePointerOverlaps(left: string, right: string, rootSchema?: JsonSchema): boolean {
+  const leftTokens = decodePointer(left);
+  const rightTokens = decodePointer(right);
+  if (leftTokens.length !== rightTokens.length) return false;
+  for (let i = 0; i < leftTokens.length; i++) {
+    if (leftTokens[i] === rightTokens[i]) continue;
+    if (leftTokens[i] !== '*' && rightTokens[i] !== '*') return false;
+    if (rootSchema) {
+      const parent = i === 0 ? '' : '/' + leftTokens.slice(0, i).map(encodePointerToken).join('/');
+      const schema = instancePointerToSchemaMapping(parent, rootSchema).schema;
+      if (!schema || typeof schema !== 'object' || Array.isArray(schema)) throw new ValueError('ambiguous wildcard parent');
+      if (schema.type === 'array') {
+        const other = leftTokens[i] === '*' ? rightTokens[i] : leftTokens[i];
+        if (!/^(0|[1-9]\d*)$/.test(other)) return false;
+      } else if (schema.type === 'object' || (schema.type === undefined && schema.properties)) {
+        return false;
+      } else {
+        throw new ValueError('ambiguous wildcard parent');
+      }
+    }
   }
   return true;
 }

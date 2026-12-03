@@ -2,9 +2,9 @@
 
 ## Invocation
 
-Open the project in Claude Code and use its interactive prompt with workspace access. Manual invocation: ask Claude to read [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) for artifact work or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) for onboarding, then follow the referenced contracts. Confirm the selected file and its referenced contracts were read. If access is unavailable, provide the relevant contents in the prompt and verify complete context, or stop.
+The installer writes two thin native-format wrapper skills for the selected agent: `.claude/skills/hive-artifact/SKILL.md` and `.claude/skills/hive-getting-started/SKILL.md`. Each wrapper points to its canonical skill under `.hive/skills/`, its referenced contracts, and the selected project configuration root. Actual Claude discovery and loading of this location has not been verified; do not assume the wrappers are automatically active.
 
-The native project loading mechanism is `CLAUDE.md`; this adapter does not create or install that file. These remain explicit file-reading instructions, not native skill wrappers or an assertion that Claude discovers `.hive/skills/` automatically.
+Manual invocation: open the project in Claude Code with verified workspace access and ask Claude to open the corresponding wrapper, then read the canonical [artifact](../skills/artifact/SKILL.md) (`.hive/skills/artifact/SKILL.md`) or [getting-started](../skills/getting-started/SKILL.md) (`.hive/skills/getting-started/SKILL.md`) skill, every referenced contract, and the selected project configuration. Confirm the files were read. If access is unavailable, provide the complete relevant contents in the prompt or stop.
 
 ## Capabilities
 

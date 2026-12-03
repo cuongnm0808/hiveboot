@@ -1,9 +1,23 @@
 ---
 name: getting-started
-description: Gather project knowledge and propose its creation or update through the artifact workflow.
+description: Resolve project context and propose configuration, or gather project knowledge through the artifact workflow.
 ---
 
 # Getting Started
+
+## Project context and workflow configuration
+
+For project context or workflow setup, first read `.hive/config-definitions/config.yaml`, the catalog, invariants, `.hive/workflow/configuration.yaml`, `.hive/workflow/project-phases.yaml` and the context-run section of the lifecycle. If project configuration is absent, use framework bootstrap schema and field policies without requiring a knowledge master, registry or destination to exist. Ask for the selected config root and propose independent project-owned copies of the schema, policies and workflow definition; do not directly write them. If configuration already exists, validate it and its project-owned schema, policies and references before use; preserve untouched fields and never silently repair it.
+
+For a new project without a descriptor, the same proposal must include a project descriptor with `project.workflow` references, the required source and strategy registries and their descriptor references, plus the workflow definition, schema, policies and any required artifact configurations. Use an absent-base marker for each absent file, or the exact base of an existing file; validate the complete candidate overlay. Empty external registries are valid when none are needed. Do not write directly, invent values or rely on a pre-existing knowledge master.
+
+When an existing artifact-only project has no `project.workflow` and a human explicitly requests workflow opt-in, bootstrap the missing workflow schema and policies from the framework. Propose independent project-owned copies and the workflow definition together with an update adding `project.workflow` references to the existing project descriptor; preserve existing fields, artifact configurations and masters. Use exact bases or absent markers and the separate review/apply workflow. Do not opt in implicitly or replace an invalid existing workflow.
+
+Resolve each field using its permitted accessible evidence, honoring project-customized schemas and policies, source authorization, retry limits, optional omission and lifecycle resume/drift rules. Ask one focused question at a time; block missing or conflicting evidence and never invent values. A project workflow phase is distinct from an artifact phase and may have multiple artifacts, outputs, gates and acceptance. Propose all configuration changes, including schema and policy changes, through the separate configuration proposal workflow, not artifact CR/delta. Human approval binds the exact immutable snapshot and complete dependencies; apply only when verified guards, isolation, durability and recovery allow it. Otherwise stop.
+
+Framework-provided saved clarification is shared context for the blocked field and does not require user_prompt in its sources or registry. Safely checkpoint the answer and resume that field after reassessing evidence; this gives no source grants or tool permissions and does not authorize unrelated fields.
+
+## Project knowledge
 
 Gather context and knowledge about the project being developed, not the framework project. Ask about one section at a time: project name and purpose, domain, technology, architecture, conventions, and constraints. Ask one focused question at a time and record safe answers as evidence. Follow the selected project's customizable schema and field policies; these sections are defaults, not mandatory fields for every project.
 
