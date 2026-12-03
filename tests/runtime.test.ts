@@ -25,8 +25,10 @@ import {
 } from '../.hive/runtime/index';
 
 import {
+  JsonSchema,
   resolveLocalRef,
   instancePointerToSchemaPointer,
+  instancePointerToSchemaMapping,
   instancePointerOverlaps,
 } from '../.hive/runtime/resolver';
 
@@ -149,9 +151,23 @@ test('local $ref resolution and pointer mapping', () => {
   assert.throws(() => resolveLocalRef(root, 'other.json#/Name'), /external/i);
   assert.throws(() => resolveLocalRef({ $defs: { A: { $ref: '#/$defs/B' }, B: { $ref: '#/$defs/A' } } }, '#/$defs/A'), /cycle/i);
 
-  assert.equal(instancePointerToSchemaPointer('/entries/3/name', root), '/properties/entries/items/properties/name');
+  const mappedName = instancePointerToSchemaPointer('/entries/3/name', root);
+  assert.equal(mappedName, '/$defs/Entry/properties/name');
+  assert.deepEqual(resolveLocalRef(root, `#${mappedName}`), { type: 'string' });
   assert.equal(instancePointerOverlaps('/entries/*/name', '/entries/0/name'), true);
   assert.equal(instancePointerOverlaps('/entries/0/name', '/entries/1/name'), false);
+  assert.equal(instancePointerOverlaps('/entries', '/entries/*/name'), false);
+  assert.equal(instancePointerOverlaps('', ''), true);
+  assert.equal(instancePointerOverlaps('', '/entries'), false);
+  assert.equal(instancePointerOverlaps('/details/*', '/details/title', {
+    properties: { details: { type: 'object', properties: { '*': { type: 'string' }, title: { type: 'string' } } } },
+  }), false);
+  assert.equal(instancePointerOverlaps('/entries/*/name', '/entries/0/name', root), true);
+  assert.equal(instancePointerOverlaps('/entries/*/name', '/entries/foo/name', root), false);
+  assert.equal(instancePointerOverlaps('/items/*', '/items/0', {
+    properties: { items: { type: 'array', properties: {}, items: { type: 'string' } } },
+  }), true);
+  assert.throws(() => instancePointerToSchemaPointer('/entries/*/missing', root), /missing schema property/i);
 
   const combinators = {
     type: 'object',
@@ -176,7 +192,7 @@ test('local $ref resolution and pointer mapping', () => {
   };
   assert.equal(
     instancePointerToSchemaPointer('/choice/name', refBranches as any, { choice: { name: 'ok' } }),
-    '/properties/choice/properties/name',
+    '/$defs/StringEntry/properties/name',
   );
   assert.throws(
     () => instancePointerToSchemaPointer('/choice/name', {
@@ -188,6 +204,43 @@ test('local $ref resolution and pointer mapping', () => {
     } as any, { choice: { name: 'ok' } }),
     /ambiguous oneOf/i,
   );
+});
+
+test('compatible allOf contributions produce addressable pointers and a merged field schema', () => {
+  const root: JsonSchema = {
+    properties: { entries: { type: 'array', items: { allOf: [
+      { properties: { name: { type: 'string' }, nested: { properties: { value: { type: 'string' } } } } },
+      { properties: { name: { minLength: 2 }, nested: { properties: { value: { maxLength: 5 } } } } },
+    ] } } },
+  };
+  const pointer = instancePointerToSchemaPointer('/entries/*/name', root);
+  assert.equal(pointer, '/properties/entries/items/allOf/0/properties/name');
+  const mapping = instancePointerToSchemaMapping('/entries/*/name', root);
+  assert.deepEqual(mapping.schemaPointers, [
+    '/properties/entries/items/allOf/0/properties/name',
+    '/properties/entries/items/allOf/1/properties/name',
+  ]);
+  assert.deepEqual(mapping.schema, { type: 'string', minLength: 2 });
+  for (const location of mapping.schemaPointers) assert.ok(resolveLocalRef(root, `#${location}`));
+  assert.deepEqual(instancePointerToSchemaMapping('/entries/*/nested/value', root).schema, { type: 'string', maxLength: 5 });
+  const conflict = { properties: { value: { allOf: [{ type: 'string' }, { type: 'number' }] } } };
+  assert.throws(() => instancePointerToSchemaPointer('/value', conflict), /ambiguous/i);
+});
+
+test('array schema mapping rejects noncanonical indices consistently', () => {
+  const root = { properties: { entries: { type: 'array', items: { type: 'string' } } } };
+  assert.equal(instancePointerToSchemaPointer('/entries/0', root), '/properties/entries/items');
+  assert.equal(instancePointerToSchemaPointer('/entries/*', root), '/properties/entries/items');
+  assert.throws(() => instancePointerToSchemaPointer('/entries/00', root), /index/i);
+  assert.equal(instancePointerOverlaps('/entries/*', '/entries/00', root), false);
+});
+
+test('wildcard overlap uses merged allOf parent schema', () => {
+  const root: JsonSchema = { properties: { outer: { allOf: [
+    { properties: { entries: { properties: { label: { type: 'string' } } } } },
+    { properties: { entries: { type: 'array', items: { type: 'string' } } } },
+  ] } } };
+  assert.equal(instancePointerOverlaps('/outer/entries/*', '/outer/entries/0', root), true);
 });
 
 test('revision verification rejects missing and mismatched bases', () => {

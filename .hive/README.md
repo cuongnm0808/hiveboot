@@ -4,17 +4,71 @@ Hive is a set of declarative agent contracts, not an executable runtime. Start w
 
 ## Installation and setup
 
-Place `.hive/` in your project workspace and create a project-owned `.hive-config/`. The [example configuration](../.hive-config/project.yaml) and its phases are starting points, not required business schemas. Copy the example configuration only into a new location or merge it deliberately; do not overwrite existing project configuration. Select an adapter for [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md), or [Kiro](adapters/kiro.md); follow its manual invocation steps and verify access. The canonical `artifact` and `getting-started` skills live under `.hive/skills/`; their directory is not automatically installed as a platform skill.
+Place `.hive/` in your project workspace and create a project-owned `.hive-config/`. The installer intentionally does not include project configuration examples or phases. Start from the packaged [catalog](config-definitions/catalog.yaml) and [invariants](config-definitions/invariants.yaml) to create the configuration your project needs. Select an adapter for [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md), or [Kiro](adapters/kiro.md); follow its manual invocation steps and verify access. The canonical `artifact` and `getting-started` skills remain under `.hive/skills/`. For selected agents the installer writes two thin native-format wrappers that point to those canonical skills; actual platform discovery and loading have not been verified.
 
-To enable knowledge onboarding in a new project, copy [knowledge.schema.json](defaults/knowledge.schema.json) to `.hive-config/schema/knowledge.schema.json` and [knowledge-fields.yaml](defaults/knowledge-fields.yaml) to `.hive-config/fields/knowledge.yaml`. Create parent directories as needed; do not overwrite project edits. These must be independent editable copies, not links to framework defaults. Configure the [knowledge phase](../.hive-config/phases/knowledge.yaml), its delta policy and template, and the project registries before use.
+### GitHub installer
+
+With Node.js 20+, npm, network access, and access to the GitHub repository, run this from the target project's root. The installer supports Linux, macOS, and Windows. Planned write paths reject symlink components, and legacy symlinks are retained with a warning. Paths are rechecked before writes and legacy deletions. Node's portable filesystem APIs cannot bind every operation to an already-validated parent directory, so concurrent directory replacement between a check and filesystem operation may still redirect a write or deletion. Do not run installation while another process is actively changing the target directories.
+
+```sh
+npx github:cuongnm0808/hiveboot init
+```
+
+The interactive installer lets you choose one or more agents, asks whether to overwrite or skip each differing planned file, and separately asks whether to remove each exact-match legacy integration. For automation, select agents explicitly:
+
+```sh
+npx github:cuongnm0808/hiveboot init --non-interactive --agents copilot,claude --on-conflict error
+```
+
+The non-interactive default conflict policy is `error`: any differing planned file stops installation before files are written. `skip` preserves conflicts, installs other files, and warns that setup may be incomplete. `overwrite` explicitly replaces only differing planned files on Linux and macOS. On Windows, overwriting existing files is rejected because portable Node.js filesystem APIs cannot preserve their existing ACL during atomic replacement; installing new files remains supported. Identical files are left untouched. A selected agent's old integration file is removed only when its bytes exactly match the previous installer format. Interactive use asks separately for each eligible file; non-interactive use preserves and warns by default, while `--remove-legacy` opts in to removing exact matches. Modified, symlinked, or unsupported legacy paths are retained with a warning. The installer installs `.hive/`, independent copies of only the two knowledge defaults below, and two native wrapper skills per selected agent. It does not copy other project configuration, run onboarding, grant agent permissions, or guarantee an agent discovers or loads a wrapper. Configure project settings, phases, registries, and any other required project-owned configuration separately before onboarding. Manual installation remains supported.
+
+To enable knowledge onboarding, the installer can copy [knowledge.schema.json](defaults/knowledge.schema.json) to `.hive-config/schema/knowledge.schema.json` and [knowledge-fields.yaml](defaults/knowledge-fields.yaml) to `.hive-config/fields/knowledge.yaml`. Manual installation can copy these files to the same destinations. Create parent directories as needed; do not overwrite project edits. These are independent editable defaults, not a complete project configuration. Define the required phase, delta policy, template, project descriptor, and registries from the packaged catalog before use.
 
 ## Project configuration
 
-In [project.yaml](../.hive-config/project.yaml), `config_root` selects the project-owned configuration; `sources` points to `sources.yaml` and `strategies` to `strategies.yaml`. Customize `master_boundary`, `changes_boundary`, and `render_boundary` and the phase `master.output_path`, `changes.cr_output_path`, `changes.delta_output_path`, and `render.output_path` together. Boundaries must be distinct and non-nested after path and symlink resolution; `~temp/` remains inside the workspace. External output requires explicit `allow_external_output`, a matching external boundary and platform permission. Validate safe paths, unique targets, extensions and only the permitted `artifact_slug`, `cr_id`, and `delta_id` placeholders as specified in the catalog.
+### Project context and workflow phases
 
-The project owns the JSON Schema under its config root: it defines requiredness, types and structure for either a JSON or YAML master. The example [requirements phase](../.hive-config/phases/requirements.yaml) uses YAML; knowledge uses JSON. In `master.fields`, each `config` references a policy file; without `path` it loads all its policies in file order, while `path` selects one matching `schema_path`. Each field's `resolution.sources` is ordered and its `resolution.steps` contains ordered `instruction` or `strategy` actions. Configure bounded `max_attempts`, including the initial attempt, and validate field and phase limits.
+For a new project, `getting-started` can bootstrap without an existing
+knowledge master from [config.yaml](config-definitions/config.yaml). It proposes
+independent project-owned copies of the workflow schema and field policies,
+along with the workflow definition; it does not write them directly. For a new
+project it also proposes the project descriptor with `project.workflow` and
+the required source and strategy registry references, the registries themselves,
+and any required artifact configurations together. Each absent target has an
+absent-base marker; existing files require their exact bases. The
+installer still installs only its existing knowledge defaults. To opt in,
+define `project.workflow` with `definition`, `schema`, and `fields` references
+within the selected config root. The project may customize these copies and
+the field sources, policies and criteria, without overriding framework safety
+invariants. Resolve each value from permitted evidence or one focused human
+question; do not invent values.
 
-Register external sources in [sources.yaml](../.hive-config/sources.yaml), and strategies in [strategies.yaml](../.hive-config/strategies.yaml). The example registers `project_knowledge` read-only and `lookup_project_knowledge` via `framework_ref`; a field must separately allow the source and reference the strategy. Built-in `user_prompt` and `project_context` must also be field-allowed. MCP access additionally needs the source's `tool_allowlist` and actual platform permission. Registration never grants access; never put credentials or secrets in configuration, evidence, prompts, outputs or checkpoints.
+An existing artifact-only project can explicitly request workflow opt-in.
+Propose the independent workflow files and a `project.workflow` update to its
+existing project descriptor together, preserving existing fields and artifacts;
+the same review and guarded apply rules apply. No opt-in occurs automatically.
+
+Project workflow phases are distinct from artifact phases. A phase can depend
+on other phases and contain multiple artifact configuration references, each
+with outputs and its own gates and acceptance; phase-level gates and acceptance
+also apply. All outputs and criteria must pass against permitted evidence,
+and an authorized human must approve the exact snapshot. A change to relevant
+configuration, outputs, evidence or dependencies invalidates approval. Projects
+without `project.workflow` retain existing artifact behavior.
+
+Configuration, schema and policy changes use the separate
+[configuration proposal workflow](workflow/configuration.yaml), not artifact
+CR/delta. Review binds a human approval to exact proposed content, target bases
+and complete validation dependencies. Apply requires verified authority,
+guards, isolation, durable atomic installation or full recovery and durable
+reconciliation; otherwise stop. See the
+[project phase workflow](workflow/project-phases.yaml). These declarative
+contracts and static tests do not prove agent execution, permissions,
+isolation, atomicity or recovery; criteria are not commands and are never run.
+
+The installed framework contains no project descriptor, phase definitions, field policies, templates, or source and strategy registries. Create the files your project needs under `.hive-config/` using the packaged [catalog](config-definitions/catalog.yaml) as the authoritative configuration reference and [invariants](config-definitions/invariants.yaml) for safety constraints. At minimum, define the project configuration root and output boundaries, the schemas and phases you will use, field-resolution policies, and any source or strategy registrations required by those phases. The two knowledge defaults are editable inputs for a knowledge phase, not a substitute for defining that phase or its policies.
+
+Validate that output boundaries are distinct and non-nested, paths and targets satisfy the catalog, and only documented placeholders are used. External output requires explicit configuration and actual platform permission. Configure bounded attempts and validate field and phase limits. A source or strategy registration never grants access; MCP use also requires its allowlist and actual platform permission. Never put credentials or secrets in configuration, evidence, prompts, outputs or checkpoints.
 
 ## Onboarding and resolution
 

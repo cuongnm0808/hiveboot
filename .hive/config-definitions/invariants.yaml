@@ -18,6 +18,12 @@ evidence: >-
   Record source ID, locator or reference, retrieval time or revision when
   available, and a traceable quote or result reference. Keep evidence separate
   from master unless project configuration explicitly requires provenance.
+field_target_identity: >-
+  Parent and descendant policy targets are distinct instance nodes. Preserve
+  resolved children when updating a parent; explicitly invalidate affected
+  descendant state on subtree removal or replacement and revalidate the whole
+  candidate. Reject same-node collisions, including array wildcard/index
+  collisions, using the schema to distinguish literal object asterisks.
 output_path_placeholders: [artifact_slug, cr_id, delta_id]
 output_path_placeholder_rules: >-
   The only supported output path placeholders are artifact_slug, cr_id and
@@ -59,3 +65,20 @@ permissions: >-
   allowlist. Built-in user prompt, project context and saved clarification are
   framework context sources. If enforcement cannot be guaranteed, ask a human
   or stop. Declarative instructions grant no permissions.
+project_workflow: >-
+  Project workflow phases are distinct from artifact phases and are optional.
+  Validate their DAG, unique identities, artifact and schema references, safe
+  paths and output collisions before use. Every configured output, gate and
+  acceptance criterion requires permitted evidence and appropriate validation;
+  never execute configured commands. Prerequisite approvals must be current.
+  Only an authorized human approves the exact complete snapshot; keep durable
+  phase records separate from configuration and artifact masters. Invalidate
+  when relevant configuration, output, evidence or dependency state changes,
+  and block whenever continued validity cannot be verified.
+configuration_proposals: >-
+  Changes to project configuration, schema and policies use the separate
+  configuration proposal workflow, never artifact CR/delta. Preserve untouched
+  fields, freeze and approve the exact snapshot and all dependencies, and
+  recheck authority, revisions, absence and safety under verified isolation.
+  Require durable guarded atomic application or complete recovery and durable
+  reconciliation. On uncertainty stop; never blindly retry or claim success.

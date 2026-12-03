@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["phases"],
+  "additionalProperties": false,
+  "properties": {
+    "phases": { "type": "array", "items": { "$ref": "#/$defs/phase" } }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "criteria": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "output": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "$ref": "#/$defs/text" },
+        "schema": { "$ref": "#/$defs/text" },
+        "criteria": { "allOf": [{ "$ref": "#/$defs/criteria" }, { "minItems": 1 }] }
+      },
+      "if": { "not": { "required": ["schema"] } },
+      "then": { "required": ["criteria"] }
+    },
+    "artifact": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "artifact_config", "outputs", "quality_gates", "acceptance"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "artifact_config": { "$ref": "#/$defs/text" },
+        "outputs": { "type": "array", "items": { "$ref": "#/$defs/output" } },
+        "quality_gates": { "$ref": "#/$defs/criteria" },
+        "acceptance": { "$ref": "#/$defs/criteria" }
+      }
+    },
+    "phase": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "depends_on", "artifacts", "quality_gates", "acceptance"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "depends_on": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+        "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
+        "quality_gates": { "$ref": "#/$defs/criteria" },
+        "acceptance": { "$ref": "#/$defs/criteria" }
+      }
+    }
+  }
+}

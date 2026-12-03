@@ -38,6 +38,17 @@ sections:
       required: true
       purpose: Reference the project-owned registry of permitted strategies.
       validation: Must resolve within the config root to a valid strategy_registry file; registration alone grants no permission.
+    workflow:
+      type: mapping
+      required: false
+      purpose: Opt in to project workflow phase checks, independently of artifact phases.
+      validation: >-
+        When present, contain exactly definition, schema and fields, each a
+        non-empty reference within the selected config root. Definition is a
+        project workflow document; schema is its project-owned JSON Schema;
+        fields is the project-owned field-policy file. Validate all three,
+        references and graph semantics before use. If absent, retain existing
+        artifact behavior without requiring project workflow phase checks.
     allow_external_output:
       type: boolean
       required: false
@@ -69,6 +80,44 @@ sections:
       default: generated/
       purpose: Define the generated Markdown boundary, by default relative to the workspace root.
       validation: Must comply with project.allow_external_output and be distinct and non-nested with master, changes and literal workspace-relative ~temp/ boundaries after resolution.
+  project_workflow:
+    type: mapping
+    validation: >-
+      The project-owned schema defines the structure. Framework bootstrap
+      defaults are in config-definitions/config.yaml. Validate the entire DAG:
+      reject duplicate phase IDs, duplicate dependency entries, missing
+      dependencies, self-dependencies and cycles. Resolve all references within
+      the selected config root and validate them, including artifact
+      configurations and output schemas. Reject ambiguous mappings and unsafe
+      paths and output collisions, including symlink aliases.
+  project_workflow_phase:
+    type: mapping
+    validation: >-
+      Each phase has a unique ID, dependencies, zero or more artifacts, quality
+      gates and acceptance criteria. This is separate from the artifact phase
+      section below. Dependencies must have current authorized approvals.
+  project_workflow_artifact:
+    type: mapping
+    validation: >-
+      IDs are unique within each phase; artifact_config must reference a valid
+      existing artifact configuration within the config root. Each output,
+      quality gate and acceptance criterion must be evaluated.
+  project_workflow_output:
+    type: mapping
+    validation: >-
+      Each listed output is required, safely resolves within its configured
+      role-specific boundary and cannot collide with any other output. It has a
+      valid config-root schema reference or nonempty descriptive criteria.
+      The default schema uses an if/then requiredness constraint without
+      changing property mappings: schema alone, criteria alone or both are
+      valid. Validate the entire output against that condition; check all
+      configured schemas and criteria, and do not infer validity from existence.
+  project_workflow_gate:
+    type: string
+    validation: >-
+      Nonempty descriptive quality or acceptance criterion, evaluated with
+      allowed evidence and platform permissions; never an executable command.
+      Human authorization and approval are required for phase completion.
   phase:
     id:
       type: string
@@ -148,9 +197,11 @@ sections:
         Reject unmatched or multiply matched paths, duplicate collection,
         duplicate IDs or schema paths among collected policies, nonexistent
         schema paths of collected policies and missing policies for required
-        schema fields. Reject collected policies whose instance targets overlap
-        at the same instance node, including an array wildcard and index that
-        can select the same item; disjoint object properties do not overlap.
+        schema fields.         Reject collected policies whose instance targets overlap at the same
+        instance node, including an array wildcard and index that can select
+        the same item. Ancestor and descendant targets are distinct nodes and
+        may coexist; manage their writes, omissions and validation so parent
+        changes do not silently overwrite resolved children.
         Phase schema checks apply only to collected policies.
         Report the invalid key or reference and stop without repair.
     fields[].config:
@@ -330,16 +381,24 @@ sections:
         a literal key. JSON Pointer escaping applies: ~0 means ~ and ~1 means /.
         Reject collected policies with overlapping targets: paths overlap when
         they can select the same instance node in any schema-valid artifact,
-        including an array wildcard and matching index. Disjoint object
-        properties do not overlap. This check is not limited to items currently
-        present in an artifact.
+        including an array wildcard and matching index. Ancestor and descendant
+        paths select different nodes and may coexist; preserve resolved children
+        on parent updates and explicitly invalidate affected descendants on
+        subtree removal or replacement. Disjoint object properties do not
+        overlap. This check is not limited to items currently present in an
+        artifact. Compare wildcard segments using the schema: at object nodes
+        an asterisk is literal, at arrays it selects any index. Without a schema
+        conservatively treat an asterisk as a wildcard.
         JSON Schema defines type and requiredness. Resolve nested $ref targets
         before descending through properties or array items; accept only strict
         local JSON Pointer refs, reject external refs and cycles, and use
         jsonschema for concrete instance checks. For combinators, merge allOf
         branches only when they agree; oneOf and anyOf require exactly one concrete matching branch,
-        and not requires a concrete instance. When the mapping or branch remains
-        ambiguous, fail closed and stop for human resolution.
+        and not requires a concrete instance. A returned schema pointer must
+        resolve to an actual location in the original schema, including through
+        references or a uniquely selected branch. If a target has multiple
+        distinct contributing locations or its branch remains ambiguous, fail
+        closed and stop for human resolution.
     meaning:
       type: string
       required: true
@@ -432,6 +491,17 @@ sections:
         unselected policies belonging to other phases must not be compared to the
         current phase limit. For collected policies, max_attempts must be no greater
         than the phase limit, including the initial attempt; exhaustion requires human intervention.
+  source_registry:
+    sources:
+      type: list[mapping]
+      required: true
+      purpose: List registered external project sources.
+      validation: >-
+        The registry file must contain exactly one top-level sources list.
+        It may be empty when no external sources are configured. Validate each
+        entry against the source section and reject duplicate IDs. Built-in
+        user_prompt and project_context are not external registrations and
+        remain subject to each field's allowlist and platform permissions.
   source:
     id:
       type: string
@@ -667,6 +737,8 @@ examples:
       - paths: [/entries/*/name, /entries/*/status]
         overlap: false
       - paths: [/details/*, /details/title]
+        overlap: false
+      - paths: [/entries, /entries/*/name]
         overlap: false
   master_fields:
     context: >-
