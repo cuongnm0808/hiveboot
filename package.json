@@ -1,6 +1,6 @@
 {
   "name": "hive-boots",
-  "version": "1.0.0",
+  "version": "0.0.2",
   "private": true,
   "description": "Local Node.js runtime for the Hive artifact framework",
   "bin": {
