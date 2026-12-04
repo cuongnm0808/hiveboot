@@ -1,6 +1,6 @@
 # Hive artifact framework
 
-Hive is a set of declarative agent contracts, not an executable runtime. Start with the [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), and [artifact skill](skills/artifact/SKILL.md). The [Vietnamese guide](readme-vi.md) covers the same workflow.
+Hive is a set of declarative agent contracts, not an executable runtime. Start with the [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), and [artifact skill](skills/artifact/SKILL.md). The [Vietnamese guide](readme.vi.md) covers the same workflow.
 
 ## Installation and setup
 

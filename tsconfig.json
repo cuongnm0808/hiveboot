@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": [".hive/runtime/**/*.ts", "tests/**/*.ts"]
+  "include": [".hive/runtime/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
 }

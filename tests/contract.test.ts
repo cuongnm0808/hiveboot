@@ -93,7 +93,7 @@ for (const platform of ADAPTERS) {
   });
 }
 
-for (const relativePath of ['.hive/README.md', '.hive/readme-vi.md']) {
+for (const relativePath of ['.hive/README.md', '.hive/readme.vi.md']) {
   scenario(`guide ${relativePath} documents provenance and workflow boundaries`, () => {
     const text = rootRead(relativePath).toLowerCase();
     for (const term of ['changes/provenance.json', 'master provenance', '.hive-config/', 'knowledge.schema.json', 'knowledge-fields.yaml', 'project.yaml', 'sources.yaml', 'strategies.yaml', 'master/', 'changes/', 'generated/', '~temp/', 'json', 'yaml', 'needs_human', 'npm test', 'artifact', 'getting-started']) {
@@ -111,7 +111,7 @@ for (const relativePath of ['.hive/README.md', '.hive/readme-vi.md']) {
 
 for (const relativePath of [
   ...ADAPTERS.map(platform => `.hive/adapters/${platform}.md`),
-  '.hive/README.md', '.hive/readme-vi.md',
+  '.hive/README.md', '.hive/readme.vi.md',
 ]) {
   scenario(`documentation local links resolve: ${relativePath}`, () => {
     const filePath = path.join(ROOT, relativePath);
@@ -128,6 +128,21 @@ for (const relativePath of [
     }
   });
 }
+
+scenario('getting-started confirms project name and validates context checkpoint before resume', () => {
+  const text = rootRead('.hive/skills/getting-started/SKILL.md').toLowerCase();
+  for (const term of [
+    'project name',
+    'confirm or correct',
+    'if no candidate exists',
+    'validate-checkpoint',
+    '--kind context',
+    'before restoring or continuing',
+    'validator command is unavailable',
+  ]) {
+    assert.ok(text.includes(term), term);
+  }
+});
 
 // Catalog, invariant, and field policy contracts
 scenario('catalog declares artifact contract sections', () => {
@@ -513,7 +528,9 @@ scenario('Node package defines TypeScript test dependencies', () => {
   assert.equal(pkg.scripts.test, 'npm run typecheck && tsx --test tests/*.test.ts');
   assert.equal(pkg.scripts.typecheck, 'tsc --noEmit');
   assert.equal(pkg.scripts['test:runtime'], 'tsx --test tests/runtime.test.ts');
-  for (const name of ['typescript', 'tsx', '@types/node', '@types/js-yaml']) assert.ok(pkg.devDependencies[name], name);
+  for (const name of ['typescript', '@types/node', '@types/js-yaml']) assert.ok(pkg.devDependencies[name], name);
+  assert.ok(pkg.dependencies.tsx);
+  assert.ok(pkg.files.includes('scripts'));
   assert.ok(pkg.dependencies.ajv);
   assert.ok(pkg.dependencies['ajv-formats']);
   assert.ok(pkg.dependencies['js-yaml']);

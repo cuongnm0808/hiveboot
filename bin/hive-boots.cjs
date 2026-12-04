@@ -3,6 +3,7 @@
 
 const readline = require('node:readline/promises');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { stdin, stdout, stderr } = require('node:process');
 
 const { createLegacyMigrationPlan, createManifest } = require('../installer/manifest.cjs');
@@ -12,6 +13,7 @@ const VALID_AGENTS = new Set(['copilot', 'claude', 'cursor', 'kiro']);
 const VALID_POLICIES = new Set(['error', 'skip', 'overwrite']);
 const HELP = `Usage:
   hive-boots init [options]
+  hive-boots validate-checkpoint <checkpoint> --scope <scope> --run-id <id> --kind <artifact|context> [--workspace <path>]
 
 Options:
   --agents <list>       Comma-separated agents: copilot,claude,cursor,kiro
@@ -130,6 +132,25 @@ async function run(argv, dependencies = {}) {
   const packageRoot = dependencies.packageRoot || path.resolve(__dirname, '..');
 
   try {
+    if (argv[0] === 'validate-checkpoint') {
+      const validator = path.join(packageRoot, 'scripts', 'validate-checkpoint.ts');
+      const runner = require.resolve('tsx/cli', { paths: [packageRoot] });
+      const result = spawnSync(
+        process.execPath,
+        [runner, validator, ...argv.slice(1)],
+        { cwd, encoding: 'utf8' },
+      );
+      if (result.error) {
+        throw new Error(`Could not start checkpoint validator: ${formatError(result.error)}`);
+      }
+      if (result.stdout) output.write(result.stdout);
+      if (result.stderr) errorOutput.write(result.stderr);
+      if (result.status === null) {
+        throw new Error(`Checkpoint validator did not exit normally${result.signal ? ` (${result.signal})` : ''}.`);
+      }
+      return result.status;
+    }
+
     const options = parseArguments(argv);
     if (options.help) {
       output.write(HELP);

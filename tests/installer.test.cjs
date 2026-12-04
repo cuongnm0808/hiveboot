@@ -97,7 +97,7 @@ test('CLI help documents init, options, and portable filesystem safety limits', 
     const result = runCli(cwd, ['--help']);
 
     assert.equal(result.status, 0, result.stderr);
-    for (const option of ['init', '--agents', '--non-interactive', '--on-conflict', '--remove-legacy']) {
+    for (const option of ['init', 'validate-checkpoint', '--agents', '--non-interactive', '--on-conflict', '--remove-legacy']) {
       assert.match(result.stdout, new RegExp(option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     }
     assert.match(result.stdout, /concurrent replacement|directory replacement/i);
@@ -130,6 +130,45 @@ test('CLI rejects unknown commands', () => {
 
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /unknown|unsupported/i);
+  });
+});
+
+test('CLI validates checkpoints through the packaged subcommand', () => {
+  withProject((workspace) => {
+    const checkpointPath = path.join(
+      workspace, '~temp', 'alice', 'run-1', 'checkpoint.json',
+    );
+    fs.mkdirSync(path.dirname(checkpointPath), { recursive: true });
+    fs.writeFileSync(checkpointPath, JSON.stringify({
+      run_id: 'run-1', user_scope: 'alice', phase_id: 'requirements',
+      artifact_id: 'requirement', run_state: 'running',
+      field_states: { '/summary': 'resolved' }, omitted_field_paths: [],
+      field_path: '/summary', current_action: 'validate_field',
+      action_state: 'completed', action_result_references: [], retry_count: 0,
+      evidence_references: [], clarification: null, original_prompt: 'Update',
+      shared_context: {}, config_fingerprint: 'config-1',
+      schema_contribution_fingerprints: {}, policy_fingerprints: {},
+      base_revision: 'revision-1', resolved_values: {}, dependencies: {},
+      validator_results: {}, output_target: 'master/requirements.json',
+      integrity: { algorithm: 'sha256', digest: 'a'.repeat(64) },
+    }));
+    const args = [
+      'validate-checkpoint', checkpointPath,
+      '--workspace', workspace,
+      '--scope', 'alice',
+      '--run-id', 'run-1',
+      '--kind', 'artifact',
+    ];
+
+    const valid = runCli(workspace, args);
+    assert.equal(valid.status, 0, valid.stderr);
+    assert.match(valid.stdout, /valid/i);
+    const runIdIndex = args.indexOf('--run-id') + 1;
+    const invalid = runCli(workspace, args.map((value, index) => (
+      index === runIdIndex ? 'run-2' : value
+    )));
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /run|identity/i);
   });
 });
 
@@ -221,7 +260,7 @@ test('manifest rejects a symlinked packaged resource directory', {
 });
 
 test('installed bilingual guides reference only packaged setup guidance', () => {
-  for (const guide of ['.hive/README.md', '.hive/readme-vi.md']) {
+  for (const guide of ['.hive/README.md', '.hive/readme.vi.md']) {
     const contents = fs.readFileSync(path.join(projectRoot, guide), 'utf8');
     assert.doesNotMatch(contents, /\]\(\.\.\/\.hive-config\//, guide);
     assert.doesNotMatch(contents, /example configuration|cấu hình ví dụ/i, guide);
@@ -1164,6 +1203,7 @@ test('allowlisted npm package runs its executable with defaults and all integrat
     const packed = JSON.parse(pack.stdout)[0];
     assert.ok(packed.files.some((file) => file.path === 'bin/hive-boots.cjs'));
     assert.ok(packed.files.some((file) => file.path === 'installer/manifest.cjs'));
+    assert.ok(packed.files.some((file) => file.path === 'scripts/validate-checkpoint.ts'));
     assert.ok(packed.files.some((file) => file.path === '.hive/defaults/knowledge.schema.json'));
     assert.ok(packed.files.some((file) => file.path === '.hive/defaults/knowledge-fields.yaml'));
     for (const skill of ['artifact', 'getting-started']) {
@@ -1176,6 +1216,11 @@ test('allowlisted npm package runs its executable with defaults and all integrat
     const extracted = spawnSync('tar', ['-xzf', tarball, '-C', unpackedDir], { encoding: 'utf8' });
     assert.equal(extracted.status, 0, extracted.stderr);
     const unpackedPackage = path.join(unpackedDir, 'package');
+    const unpackedManifest = JSON.parse(fs.readFileSync(
+      path.join(unpackedPackage, 'package.json'),
+      'utf8',
+    ));
+    assert.ok(unpackedManifest.dependencies.tsx);
     const unpackedCli = path.join(unpackedPackage, 'bin/hive-boots.cjs');
     if (process.platform !== 'win32') {
       assert.notEqual(fs.statSync(unpackedCli).mode & 0o111, 0, 'npm bin must be executable in the tarball');
@@ -1195,5 +1240,46 @@ test('allowlisted npm package runs its executable with defaults and all integrat
         assert.equal(fs.existsSync(path.join(project, destination)), true, destination);
       }
     }
+
+    const checkpointPath = path.join(
+      project, '~temp', 'alice', 'run-1', 'checkpoint.json',
+    );
+    fs.mkdirSync(path.dirname(checkpointPath), { recursive: true });
+    fs.writeFileSync(checkpointPath, JSON.stringify({
+      run_id: 'run-1', user_scope: 'alice', config_root: 'config',
+      workflow_context: 'setup', run_state: 'running',
+      field_states: { '/project': 'in_progress' }, omitted_field_paths: [],
+      field_path: '/project', current_action: 'resolve_project',
+      action_state: 'not_started', action_result_references: [], retry_count: 0,
+      evidence_references: [], clarification: null, original_prompt: 'Set up',
+      shared_context: {}, config_fingerprint: 'config-1',
+      schema_contribution_fingerprints: {}, policy_fingerprints: {},
+      target_bases: [{ path: 'workflow.yaml', base: { kind: 'absent' } }],
+      resolved_values: {}, dependencies: {}, validator_results: {},
+      proposal_id: null,
+      integrity: { algorithm: 'sha256', digest: 'a'.repeat(64) },
+    }));
+    const validCheckpoint = spawnSync(process.execPath, [
+      unpackedCli,
+      'validate-checkpoint',
+      checkpointPath,
+      '--workspace', project,
+      '--scope', 'alice',
+      '--run-id', 'run-1',
+      '--kind', 'context',
+    ], { cwd: project, encoding: 'utf8' });
+    assert.equal(validCheckpoint.status, 0, validCheckpoint.stderr);
+    assert.match(validCheckpoint.stdout, /valid/i);
+    const invalidCheckpoint = spawnSync(process.execPath, [
+      unpackedCli,
+      'validate-checkpoint',
+      checkpointPath,
+      '--workspace', project,
+      '--scope', 'alice',
+      '--run-id', 'run-2',
+      '--kind', 'context',
+    ], { cwd: project, encoding: 'utf8' });
+    assert.notEqual(invalidCheckpoint.status, 0);
+    assert.match(invalidCheckpoint.stderr, /run|identity/i);
   });
 });
