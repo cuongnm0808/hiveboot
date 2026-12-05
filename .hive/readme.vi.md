@@ -2,6 +2,14 @@
 
 Hive là tập hợp hợp đồng khai báo cho agent, không phải runtime thực thi. Bắt đầu với [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), [skill artifact](skills/artifact/SKILL.md) và [hướng dẫn tiếng Anh](README.md).
 
+Để xem version framework đã cài và tra cứu danh mục file cùng vai trò của chúng, đọc `.hive/manifest.json`:
+
+```sh
+node -p "require('./.hive/manifest.json').frameworkVersion"
+```
+
+Manifest tóm tắt các tài nguyên của framework, không phải cấu hình dự án. Cấu hình riêng của dự án vẫn nằm trong `.hive-config/` và không được đóng gói cùng framework. Catalog và schema tiếp tục là nguồn chuẩn. Khi phát hành, đồng bộ `frameworkVersion` với version trong `package.json`; cập nhật danh mục khi thêm, xóa hoặc đổi mục đích file được đóng gói.
+
 ## Cài đặt và thiết lập
 
 Tạo `.hive-config/` thuộc sở hữu dự án và dùng catalog cùng invariants được đóng gói để định nghĩa cấu hình cần thiết. Installer không bao gồm ví dụ project config, phase, policy, template hay registry. Chọn adapter [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md) hoặc [Kiro](adapters/kiro.md); làm theo cách gọi thủ công và kiểm tra quyền truy cập. Hai skill chuẩn `artifact` và `getting-started` vẫn nằm trong `.hive/skills/`. Với agent được chọn, installer tạo hai wrapper skill native mỏng trỏ tới skill chuẩn; chưa xác minh nền tảng có tự phát hiện hoặc nạp chúng hay không.

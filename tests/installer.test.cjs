@@ -163,6 +163,45 @@ test('CLI validates checkpoints through the packaged subcommand', () => {
     const valid = runCli(workspace, args);
     assert.equal(valid.status, 0, valid.stderr);
     assert.match(valid.stdout, /valid/i);
+    const initialized = runCli(workspace, ['init', '--non-interactive', '--agents', 'copilot']);
+    assert.equal(initialized.status, 0, initialized.stderr);
+    const installedValidator = path.join(workspace, '.hive/scripts/validate-checkpoint.cjs');
+    assert.equal(fs.existsSync(installedValidator), true);
+    const localValid = spawnSync(process.execPath, [installedValidator, ...args.slice(1)], {
+      cwd: workspace,
+      encoding: 'utf8',
+    });
+    assert.equal(localValid.status, 0, localValid.stderr);
+    assert.match(localValid.stdout, /valid/i);
+
+    const contextCheckpointPath = path.join(
+      workspace, '~temp', 'alice', 'context-run', 'checkpoint.json',
+    );
+    fs.mkdirSync(path.dirname(contextCheckpointPath), { recursive: true });
+    fs.writeFileSync(contextCheckpointPath, JSON.stringify({
+      run_id: 'context-run', user_scope: 'alice', config_root: 'config',
+      workflow_context: 'setup', run_state: 'running',
+      field_states: { '/project': 'in_progress' }, omitted_field_paths: [],
+      field_path: '/project', current_action: 'resolve_project',
+      action_state: 'not_started', action_result_references: [], retry_count: 0,
+      evidence_references: [], clarification: null, original_prompt: 'Set up the project',
+      shared_context: {}, config_fingerprint: 'config-1',
+      schema_contribution_fingerprints: {}, policy_fingerprints: {},
+      target_bases: [{ path: 'workflow.yaml', base: { kind: 'absent' } }],
+      resolved_values: {}, dependencies: {}, validator_results: {}, proposal_id: null,
+      integrity: { algorithm: 'sha256', digest: 'a'.repeat(64) },
+    }));
+    const localContextValid = spawnSync(process.execPath, [
+      installedValidator,
+      contextCheckpointPath,
+      '--workspace', workspace,
+      '--scope', 'alice',
+      '--run-id', 'context-run',
+      '--kind', 'context',
+    ], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(localContextValid.status, 0, localContextValid.stderr);
+    assert.match(localContextValid.stdout, /valid/i);
+
     const runIdIndex = args.indexOf('--run-id') + 1;
     const invalid = runCli(workspace, args.map((value, index) => (
       index === runIdIndex ? 'run-2' : value
@@ -170,6 +209,69 @@ test('CLI validates checkpoints through the packaged subcommand', () => {
     assert.notEqual(invalid.status, 0);
     assert.match(invalid.stderr, /run|identity/i);
   });
+});
+
+test('installed local validator bundle is generated from the TypeScript source', () => {
+  const { buildSync } = require('esbuild');
+  const outputPath = '.hive/scripts/validate-checkpoint.cjs';
+  const build = buildSync({
+    entryPoints: ['scripts/validate-checkpoint.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node20',
+    outfile: outputPath,
+    write: false,
+  });
+
+  assert.equal(build.outputFiles.length, 1);
+  assert.deepEqual(
+    Buffer.from(build.outputFiles[0].contents),
+    fs.readFileSync(path.join(projectRoot, outputPath)),
+  );
+});
+
+test('Hive framework manifest identifies version and inventories every framework resource', () => {
+  const manifestPath = path.join(projectRoot, '.hive', 'manifest.json');
+  const hiveManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+
+  assert.equal(hiveManifest.manifestVersion, 1);
+  assert.equal(hiveManifest.frameworkVersion, require('../package.json').version);
+  assert.equal(hiveManifest.projectConfiguration.defaultRoot, '.hive-config/');
+  assert.ok(hiveManifest.projectConfiguration.ownership.includes('not included'));
+  assert.ok(hiveManifest.entryPoints.includes('.hive/config-definitions/catalog.yaml'));
+  assert.ok(hiveManifest.entryPoints.includes('.hive/config-definitions/invariants.yaml'));
+  assert.ok(Array.isArray(hiveManifest.components));
+  assert.ok(hiveManifest.components.length > 0);
+
+  const listedFiles = hiveManifest.components.flatMap((component) => {
+    assert.ok(component.name);
+    assert.ok(component.purpose);
+    assert.ok(Array.isArray(component.files));
+    return component.files.map((file) => {
+      assert.ok(file.path);
+      assert.ok(file.kind);
+      assert.ok(file.purpose);
+      return file.path;
+    });
+  });
+
+  function walk(directory, relative = '') {
+    return fs.readdirSync(directory, { withFileTypes: true })
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .flatMap((entry) => {
+        const entryRelative = path.posix.join(relative, entry.name);
+        const fullPath = path.join(directory, entry.name);
+        if (entry.isDirectory()) return walk(fullPath, entryRelative);
+        assert.ok(entry.isFile(), `unexpected file type: ${entryRelative}`);
+        return [`.hive/${entryRelative}`];
+      });
+  }
+
+  const actualFiles = walk(path.join(projectRoot, '.hive'))
+    .filter((file) => file !== '.hive/manifest.json');
+  assert.equal(new Set(listedFiles).size, listedFiles.length);
+  assert.deepEqual(listedFiles.slice().sort(), actualFiles.sort());
 });
 
 test('manifest copies all packaged Hive files and independent knowledge defaults', () => {
@@ -1204,6 +1306,7 @@ test('allowlisted npm package runs its executable with defaults and all integrat
     assert.ok(packed.files.some((file) => file.path === 'bin/hive-boots.cjs'));
     assert.ok(packed.files.some((file) => file.path === 'installer/manifest.cjs'));
     assert.ok(packed.files.some((file) => file.path === 'scripts/validate-checkpoint.ts'));
+    assert.ok(packed.files.some((file) => file.path === '.hive/scripts/validate-checkpoint.cjs'));
     assert.ok(packed.files.some((file) => file.path === '.hive/defaults/knowledge.schema.json'));
     assert.ok(packed.files.some((file) => file.path === '.hive/defaults/knowledge-fields.yaml'));
     for (const skill of ['artifact', 'getting-started']) {

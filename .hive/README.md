@@ -2,6 +2,14 @@
 
 Hive is a set of declarative agent contracts, not an executable runtime. Start with the [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), and [artifact skill](skills/artifact/SKILL.md). The [Vietnamese guide](readme.vi.md) covers the same workflow.
 
+Check the installed framework version and browse the packaged resource inventory in `.hive/manifest.json`:
+
+```sh
+node -p "require('./.hive/manifest.json').frameworkVersion"
+```
+
+The manifest summarizes framework files and their roles; it is not project configuration. Project-owned configuration remains under `.hive-config/` and is not included in the framework bundle. The catalog and schemas remain authoritative. Keep `frameworkVersion` synchronized with the root `package.json` version during releases, and update the inventory when packaged files are added, removed, or repurposed.
+
 ## Installation and setup
 
 Place `.hive/` in your project workspace and create a project-owned `.hive-config/`. The installer intentionally does not include project configuration examples or phases. Start from the packaged [catalog](config-definitions/catalog.yaml) and [invariants](config-definitions/invariants.yaml) to create the configuration your project needs. Select an adapter for [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md), or [Kiro](adapters/kiro.md); follow its manual invocation steps and verify access. The canonical `artifact` and `getting-started` skills remain under `.hive/skills/`. For selected agents the installer writes two thin native-format wrappers that point to those canonical skills; actual platform discovery and loading have not been verified.

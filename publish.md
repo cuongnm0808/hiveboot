@@ -69,8 +69,12 @@ the repository maintainers.
 1. **Prepare the release commit.** Confirm the intended commit is on the
    default branch and the working tree is clean. Use `git status --short` to
    check; do not continue if it lists changes. Run the checks above. If the
-   release includes a package version change, update `package.json` in a
-   reviewed change before tagging, and keep the version and tag consistent.
+   release includes a package version change, update `package.json` and
+   `package-lock.json` together, and set `frameworkVersion` in
+   `.hive/manifest.json` to the same version. Keep those versions consistent
+   with the release tag. For example, `npm version X.Y.Z
+   --no-git-tag-version` updates the package files; update the manifest in the
+   same reviewed change.
 
 2. **Create and push an annotated tag** for the approved release commit. Use
    the version format required by the maintainers; for example, if the approved

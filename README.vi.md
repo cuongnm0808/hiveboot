@@ -76,10 +76,11 @@ npm run test:installer
 Trong getting-started, agent tìm tên dự án trong thông tin workspace và hỏi
 bạn xác nhận hoặc sửa tên đó. Nếu không tìm thấy tên phù hợp, agent hỏi bạn
 trước khi tiếp tục. Sau khi xác nhận tên và ghi context checkpoint an toàn,
-kiểm tra checkpoint trước khi resume bằng lệnh:
+kiểm tra checkpoint trước khi resume bằng lệnh chạy trong workspace chứa
+checkpoint:
 
 ```sh
-npx github:cuongnm0808/hiveboot validate-checkpoint \
+node .hive/scripts/validate-checkpoint.cjs \
   /path/to/workspace/~temp/alice/run-1/checkpoint.json \
   --workspace /path/to/workspace \
   --scope alice --run-id run-1 --kind context
@@ -89,6 +90,19 @@ Lệnh kiểm tra shape, identity và đường dẫn scoped; nó chỉ đọc d
 không chứng minh độ bền khi ghi, tính xác thực của digest hay tính an toàn khi
 chạy lại action. Nếu lệnh không khả dụng hoặc kiểm tra thất bại, dừng và xử lý
 lỗi trước khi resume.
+
+Khi AI agent chạy Getting Started trong một project bất kỳ đã cài Hive, agent
+chạy script local trên bằng Node.js để kiểm tra checkpoint do workflow Hive của
+project đó tạo dưới `<workspace>/~temp/<scope>/<run-id>/checkpoint.json`.
+Installer đặt validator độc lập cùng schema vào `.hive/scripts/` và
+`.hive/schemas/`, nên không cần tải package hoặc truy cập mạng để chạy. Script
+chỉ kiểm tra schema, identity và đường dẫn của checkpoint, không kiểm tra cấu
+hình project.
+
+Nếu có nhiều workspace, chạy lệnh riêng cho từng checkpoint cần resume; mỗi
+lần phải truyền đúng workspace root, user scope, run ID và đường dẫn checkpoint
+của workspace đó. Không dùng kết quả validate của workspace này để resume
+checkpoint thuộc workspace khác.
 
 ## Tài liệu
 
