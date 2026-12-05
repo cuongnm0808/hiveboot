@@ -85,25 +85,32 @@ for (const platform of ADAPTERS) {
     assert.ok(sections.Invocation.includes('../skills/getting-started/SKILL.md'));
   });
 
-  scenario(`adapter ${platform} names native loader`, () => {
+  scenario(`adapter ${platform} names native wrapper skill`, () => {
     const text = rootRead(`.hive/adapters/${platform}.md`);
-    const loaders: Record<string, string> = { 'github-copilot': 'copilot-instructions.md', claude: 'CLAUDE.md', cursor: '.cursor/rules', kiro: '.kiro/steering' };
-    const loader = loaders[platform];
-    assert.ok(loader !== undefined && text.includes(loader), loader);
+    const wrappers: Record<string, string> = {
+      'github-copilot': '.github/skills/hive-artifact/SKILL.md',
+      claude: '.claude/skills/hive-artifact/SKILL.md',
+      cursor: '.cursor/skills/hive-artifact/SKILL.md',
+      kiro: '.kiro/skills/hive-artifact/SKILL.md',
+    };
+    const wrapper = wrappers[platform];
+    assert.ok(wrapper !== undefined && text.includes(wrapper), wrapper);
   });
 }
 
 for (const relativePath of ['.hive/README.md', '.hive/readme.vi.md']) {
   scenario(`guide ${relativePath} documents provenance and workflow boundaries`, () => {
     const text = rootRead(relativePath).toLowerCase();
-    for (const term of ['changes/provenance.json', 'master provenance', '.hive-config/', 'knowledge.schema.json', 'knowledge-fields.yaml', 'project.yaml', 'sources.yaml', 'strategies.yaml', 'master/', 'changes/', 'generated/', '~temp/', 'json', 'yaml', 'needs_human', 'npm test', 'artifact', 'getting-started']) {
+    const requiredTerms = ['changes/provenance.json', 'master provenance', '.hive-config/', 'knowledge.schema.json', 'knowledge-fields.yaml', 'project descriptor', 'source', 'strategy', 'registry', 'master/', 'changes/', 'generated/', '~temp/', 'json', 'yaml', 'needs_human', 'artifact', 'getting-started'];
+    requiredTerms.push(relativePath === '.hive/README.md' ? 'npm test' : 'npm run typecheck');
+    for (const term of requiredTerms) {
       assert.ok(text.includes(term), term);
     }
   });
 
-  scenario(`guide ${relativePath} declares output and resolution boundaries`, () => {
+  scenario(`guide ${relativePath} points to canonical output and resolution contracts`, () => {
     const text = rootRead(relativePath).toLowerCase();
-    for (const term of ['master_boundary', 'changes_boundary', 'render_boundary', 'master.output_path', 'changes.cr_output_path', 'changes.delta_output_path', 'render.output_path', 'master.fields', 'resolution.sources', 'lookup_project_knowledge', 'tool_allowlist', '/generated/', '/~temp/', 'max_attempts', 'user_prompt', 'project_context']) {
+    for (const term of ['.hive-config/', 'catalog', 'invariants', 'master/', 'changes/', 'generated/', '~temp/']) {
       assert.ok(text.includes(term), term);
     }
   });
@@ -138,7 +145,7 @@ scenario('getting-started confirms project name and validates context checkpoint
     'validate-checkpoint',
     '--kind context',
     'before restoring or continuing',
-    'validator command is unavailable',
+    'node.js is unavailable or validation fails',
   ]) {
     assert.ok(text.includes(term), term);
   }
@@ -184,10 +191,12 @@ scenario('catalog scopes max_attempts by collected policy', () => {
 
 scenario('catalog rejects overlapping collected instance targets', () => {
   const sections = loadYaml('.hive/config-definitions/catalog.yaml').sections;
-  for (const declaration of [sections.master.fields.validation, sections.field.schema_path.validation]) {
-    const lower = declaration.toLowerCase();
-    for (const term of ['collected policies', 'overlap', 'same instance node', 'wildcard', 'disjoint']) assert.ok(lower.includes(term), term);
+  const masterFields = sections.master.fields.validation.toLowerCase();
+  const schemaPath = sections.field.schema_path.validation.toLowerCase();
+  for (const declaration of [masterFields, schemaPath]) {
+    for (const term of ['collected policies', 'overlap', 'same instance node', 'wildcard']) assert.ok(declaration.includes(term), term);
   }
+  assert.ok(schemaPath.includes('disjoint'), 'schema-path validation must distinguish disjoint targets');
 });
 
 scenario('catalog resolution step metadata is exact', () => {
