@@ -230,10 +230,24 @@ scenario('output boundaries require explicit external authorization', () => {
 
 scenario('output placeholders are stable and explicit', () => {
   const invariants = loadYaml('.hive/config-definitions/invariants.yaml');
-  assert.deepEqual(invariants.output_path_placeholders, ['artifact_slug', 'cr_id', 'delta_id']);
+  assert.deepEqual(invariants.output_path_placeholders, ['artifact_slug', 'cr_id', 'delta_id', 'diagram_id']);
   const rules = invariants.output_path_placeholder_rules.toLowerCase();
-  for (const term of ['artifact_slug', 'cr_id', 'delta_id', 'stable', 'non-empty', 'single path segment', "'..'", 'unique']) {
+  for (const term of ['artifact_slug', 'cr_id', 'delta_id', 'diagram_id', 'stable', 'non-empty', 'single path segment', "'..'", 'unique']) {
     assert.ok(rules.includes(term), term);
+  }
+});
+
+scenario('catalog defines diagram boundary, phase diagrams, diagram_ref and delta companions', () => {
+  const catalog: any = loadYaml('.hive/config-definitions/catalog.yaml');
+  const sections = catalog.sections ?? catalog;
+  assert.equal(sections.project.diagrams_boundary.default, 'diagrams/');
+  assert.ok(sections.diagrams.output_path, 'diagrams section');
+  assert.ok(sections.diagram_ref.id && sections.diagram_ref.path && sections.diagram_ref.digest, 'diagram_ref fields');
+  assert.ok(sections.phase.diagrams, 'phase diagrams config');
+  assert.ok(sections.delta['targets[].companions'], 'delta companions');
+  const text = rootRead('.hive/config-definitions/catalog.yaml');
+  for (const term of ['diagram_id', 'companions', 'staged_path', '{cr_id}/deltas/{delta_id}/companions/{artifact_slug}/{diagram_id}.md', 'inline']) {
+    assert.ok(text.includes(term), term);
   }
 });
 

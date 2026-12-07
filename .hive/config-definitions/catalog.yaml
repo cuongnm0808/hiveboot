@@ -9,8 +9,11 @@ contract: >-
   boundaries after resolution. An external absolute path or symlink target is
   permitted only when the project explicitly authorizes external output and
   the configured boundary itself encompasses the resolved target.
-  Output path placeholders are limited to artifact_slug, cr_id and delta_id,
-  identifying the artifact, CR and delta respectively; their values are fixed
+  Output path placeholders are limited to artifact_slug, cr_id, delta_id and
+  diagram_id, identifying the artifact, CR, delta and diagram respectively;
+  diagram_id may be used only in a phase diagrams output_path and in companion
+  staging paths under the changes boundary, never in master, CR/delta or
+  render paths. Their values are fixed
   and stored when the corresponding object is created, remaining stable
   thereafter. Each value must
   be a non-empty single path segment without a path separator (including / or
@@ -67,19 +70,25 @@ sections:
       required: false
       default: master/
       purpose: Define the master output boundary, by default relative to the workspace root.
-      validation: Must comply with project.allow_external_output and be distinct and non-nested with changes, render and literal workspace-relative ~temp/ boundaries after resolution.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with changes, diagrams, render and literal workspace-relative ~temp/ boundaries after resolution.
     changes_boundary:
       type: string
       required: false
       default: changes/
       purpose: Define the CR and delta output boundary, by default relative to the workspace root.
-      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, render and literal workspace-relative ~temp/ boundaries after resolution.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, diagrams, render and literal workspace-relative ~temp/ boundaries after resolution.
     render_boundary:
       type: string
       required: false
       default: generated/
       purpose: Define the generated Markdown boundary, by default relative to the workspace root.
-      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, changes and literal workspace-relative ~temp/ boundaries after resolution.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, changes, diagrams and literal workspace-relative ~temp/ boundaries after resolution.
+    diagrams_boundary:
+      type: string
+      required: false
+      default: diagrams/
+      purpose: Define the tracked diagram companion boundary, by default relative to the workspace root.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, changes, render and literal workspace-relative ~temp/ boundaries after resolution. Tracked Markdown is permitted only inside this boundary, as diagram companions.
   project_workflow:
     type: mapping
     validation: >-
@@ -149,6 +158,11 @@ sections:
       required: true
       purpose: Configure Markdown generation from master.
       validation: Must conform to the render section.
+    diagrams:
+      type: mapping
+      required: false
+      purpose: Configure tracked Markdown diagram companions for this phase.
+      validation: Must conform to the diagrams section. When absent, a candidate master containing diagramRef instances is invalid for this phase.
     validation.cross_field_rules:
       type: string
       required: false
@@ -343,6 +357,46 @@ sections:
         whose value is the full JSON-compatible object; the policy must allow root
         creation. Root replace and remove are forbidden. Validate the whole
         candidate against the target schema and applicable rules after operations.
+    targets[].companions:
+      type: list[mapping]
+      required: false
+      purpose: Describe tracked Markdown companion file changes that must apply together with this target.
+      validation: >-
+        When absent, this target changes no diagram companion content. Each entry
+        has exactly path, base and proposed, plus staged_path exactly when
+        proposed is present. Proposed content is staged, never written directly
+        to its destination, at
+        changes/{cr_id}/deltas/{delta_id}/companions/{artifact_slug}/{diagram_id}.md
+        using the fixed placeholder values of this CR, delta and artifact; the
+        staged file for an approved delta revision is immutable. Pairing with
+        diagram_ref changes follows the diagram_ref section: creations pair a
+        ref add with a present proposal, content changes pair a digest change
+        with a present proposal whose digest differs from base, an id change
+        pairs a companion removal for the old path with a present proposal for
+        the new path, and ref removal pairs a proposed absence. A title-only
+        ref change needs no companion entry.
+    targets[].companions[].path:
+      type: string
+      required: true
+      purpose: Identify the companion destination tracked by this target.
+      validation: Must resolve safely within the diagrams boundary, end in .md, equal the phase diagrams template resolved with this artifact_slug and the diagramRef id, and be owned by this target's master alone.
+    targets[].companions[].staged_path:
+      type: string
+      required: false
+      purpose: Identify the staged proposed companion content for this delta revision.
+      validation: Required exactly when proposed is present; forbidden when proposed is absent. Must resolve safely within the changes boundary to the fixed staging pattern for this CR, delta, artifact and diagram, and its bytes must hash to proposed.digest.
+    targets[].companions[].base:
+      type: mapping
+      required: true
+      purpose: Identify the companion destination starting state.
+      validation: >-
+        Must be exactly {kind: absent} for creation or {kind: revision, digest: <sha256 of the current destination file>} for update or removal. Recheck under the publication guard before apply and stop on any change, including a destination that appeared for an absent base.
+    targets[].companions[].proposed:
+      type: mapping
+      required: true
+      purpose: Identify the companion destination result.
+      validation: >-
+        Must be exactly {kind: present, digest: <sha256 of the staged file>} for creation or update, with a digest different from base for updates, or {kind: absent} for removal.
   render:
     template:
       type: string
@@ -360,7 +414,83 @@ sections:
       required: true
       values: [markdown]
       purpose: Select the generated output format.
-      validation: Must be markdown; generated Markdown comes from validated master and must not be tracked.
+      validation: >-
+        Must be markdown; generated Markdown comes from validated master and must not be tracked.
+        A generated view may link to a diagram companion through its title and
+        path fields like ordinary string fields, but must never inline companion
+        Mermaid content; no new template syntax is introduced for diagrams.
+  diagrams:
+    output_path:
+      type: string
+      required: true
+      placeholders: [artifact_slug, diagram_id]
+      purpose: Set the tracked companion Markdown path template for this phase.
+      validation: >-
+        Must resolve safely within the diagrams boundary, end in .md and not
+        collide with any other output. Only artifact_slug and diagram_id are
+        allowed as placeholders; cr_id and delta_id are forbidden here. The
+        stored path of every diagramRef in this phase's master must equal this
+        template resolved with the artifact's fixed artifact_slug and the
+        ref's id. The phase delta policy must cover the diagram field paths in
+        allowed_paths; reject the phase configuration when that coverage is
+        missing instead of failing only at apply time.
+  diagram_ref:
+    id:
+      type: string
+      required: true
+      purpose: Identify one diagram within an artifact master.
+      validation: Must match ^[a-z0-9]+(?:-[a-z0-9]+)*$, be unique among the master's diagram references, and remain stable once applied; changing it is a delta change that pairs companion removal and creation for the old and new paths.
+    title:
+      type: string
+      required: true
+      purpose: Name the diagram for people reviewing and linking to it.
+      validation: Must be non-empty. A title-only change is a reference change and needs no companion content change.
+    path:
+      type: string
+      required: true
+      purpose: Link the master to its tracked Markdown companion file.
+      validation: >-
+        Must be a workspace-relative POSIX path inside the diagrams boundary
+        ending in .md, equal to the phase diagrams template resolved with this
+        artifact_slug and id; reject absolute paths, URLs, backslashes, empty
+        segments and traversal. A path is owned by exactly one master in the
+        project; reject any other master referencing the same path.
+    format:
+      type: string
+      required: true
+      values: [mermaid]
+      purpose: Select the diagram syntax carried by the companion file.
+      validation: Must be mermaid in this version.
+    digest:
+      type: mapping
+      required: true
+      purpose: Bind the reference to the exact companion bytes.
+      validation: Must contain exactly algorithm and value as defined below.
+    digest.algorithm:
+      type: string
+      required: true
+      values: [sha256]
+      purpose: Select the companion digest algorithm.
+      validation: Must be sha256.
+    digest.value:
+      type: string
+      required: true
+      purpose: Record the SHA-256 of the companion file's exact bytes.
+      validation: Must match ^[0-9a-f]{64}$ and equal the recomputed digest of the companion file at validation time.
+    validation.companion_pairing:
+      type: string
+      required: false
+      purpose: Pair reference changes with companion content changes in the same delta.
+      validation: >-
+        The companion Markdown file is UTF-8 and contains exactly one fenced
+        mermaid block; surrounding prose is allowed. Diagram syntax itself is
+        not machine-checked. Creating a reference requires a present companion
+        proposal, changing digest or path requires a matching companion
+        proposal or removal, and removing a reference requires a proposed
+        absence for its file; a digest or existence change on only one side is
+        invalid. Orphan companions created by the candidate are invalid;
+        pre-existing orphans are report-only findings and are never deleted
+        implicitly.
   field:
     id:
       type: string
