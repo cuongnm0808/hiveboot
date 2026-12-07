@@ -21,16 +21,19 @@ export interface Candidate { targets?: CandidateTarget[]; operations?: Candidate
 export interface ApprovedDelta { approval_id: string; approvalId: string; snapshot: JsonValue; digest: string; base_revision: JsonPrimitive | null; master: JsonPrimitive | null }
 export interface VerifyOptions { registry?: RevisionRegistry; master_path?: string; file_content?: JsonValue; allowAbsent?: boolean }
 export interface GuardedWriteOptions { operationJournal?: string }
+export interface DiagramProvenanceItem { id: string; path: string; digest: string }
 export interface ProvenanceRecord {
   master_path: string; masterPath: string; artifact_type: JsonPrimitive; artifactType: JsonPrimitive;
   artifact_id: JsonPrimitive; artifactId: JsonPrimitive; revision: JsonPrimitive; applied_cr_id: JsonPrimitive;
   appliedCrId: JsonPrimitive; applied_delta_id: JsonPrimitive; appliedDeltaId: JsonPrimitive; digest: JsonPrimitive; operation: JsonPrimitive;
   applied_at?: JsonPrimitive;
+  diagrams?: DiagramProvenanceItem[];
 }
 export interface ProvenanceOptions {
   masterPath?: string; master_path?: string; artifactType?: string; artifact_type?: string; artifactId?: string; artifact_id?: string;
   revision?: string; appliedCrId?: string; applied_cr_id?: string; appliedDeltaId?: string; applied_delta_id?: string;
   digest?: string; operation?: string;
+  diagrams?: DiagramProvenanceItem[];
 }
 export interface OperationState { result_state?: string; evidence?: JsonValue[]; [key: string]: JsonValue | undefined }
 
@@ -65,6 +68,20 @@ export function contentRevision(filePath?: string | null, candidate?: JsonValue)
   if (ext === '.json') return sha256Hex(JSON.parse(fs.readFileSync(filePath, 'utf8')) as JsonValue);
   if (ext === '.yaml' || ext === '.yml') return sha256Hex(yaml.load(fs.readFileSync(filePath, 'utf8')) as JsonValue);
   return sha256Hex(fs.readFileSync(filePath));
+}
+
+export function diagramCompanionDigest(filePath: string): string {
+  const bytes = fs.readFileSync(filePath);
+  const lines = bytes.toString('utf8').split(/\r?\n/);
+  let blocks = 0;
+  let open = false;
+  for (const line of lines) {
+    if (!open && /^\s*```mermaid\s*$/.test(line)) { blocks += 1; open = true; }
+    else if (open && /^\s*```\s*$/.test(line)) { open = false; }
+  }
+  if (open) throw new ValueError('diagram companion has an unclosed mermaid fence');
+  if (blocks !== 1) throw new ValueError(`diagram companion must contain exactly one mermaid block, found ${blocks}`);
+  return sha256Hex(bytes);
 }
 
 export function strictPointer(pointer: string): string[] {
@@ -209,6 +226,7 @@ export class MasterProvenanceRegistry {
   recordApply(options: ProvenanceOptions): ProvenanceRecord {
     const masterPath = options.master_path ?? options.masterPath; if (!masterPath) throw new ValueError('master_path is required');
     const record: ProvenanceRecord = { master_path: masterPath, masterPath, artifact_type: options.artifact_type ?? options.artifactType ?? null, artifactType: options.artifact_type ?? options.artifactType ?? null, artifact_id: options.artifact_id ?? options.artifactId ?? null, artifactId: options.artifact_id ?? options.artifactId ?? null, revision: options.revision ?? null, applied_cr_id: options.applied_cr_id ?? options.appliedCrId ?? null, appliedCrId: options.applied_cr_id ?? options.appliedCrId ?? null, applied_delta_id: options.applied_delta_id ?? options.appliedDeltaId ?? null, appliedDeltaId: options.applied_delta_id ?? options.appliedDeltaId ?? null, digest: options.digest ?? null, operation: options.operation ?? null };
+    if (options.diagrams !== undefined) record.diagrams = structuredClone(options.diagrams);
     const data = readJsonFile(this.path, {}) as JsonObject; data[masterPath] = record as unknown as JsonValue; writeJsonAtomic(this.path, data); return record;
   }
   get(masterPath: string): ProvenanceRecord | undefined { const data = readJsonFile(this.path, {}) as JsonObject; return data[masterPath] as unknown as ProvenanceRecord | undefined; }
