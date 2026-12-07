@@ -330,6 +330,33 @@ scenario('master provenance schema exists and validates', () => {
   validate(schema, { 'master/requirement/login.json': { master_path: 'master/requirement/login.json', artifact_type: 'requirement', artifact_id: 'login', revision: 'rev-1', applied_cr_id: 'CR-001', applied_delta_id: 'DELTA-001', provenance_revision: 'c'.repeat(64), digest: 'd'.repeat(64), operation: 'replace' } });
 });
 
+scenario('master provenance schema optionally records resulting diagram refs', () => {
+  const schema = JSON.parse(rootRead('.hive/schemas/master-provenance.schema.json'));
+  const base = { master_path: 'master/requirement/login.json', artifact_type: 'requirement', artifact_id: 'login', revision: 'rev-1', applied_cr_id: 'CR-001', applied_delta_id: 'DELTA-001', provenance_revision: 'c'.repeat(64), digest: 'd'.repeat(64), operation: 'replace' };
+  validate(schema, { 'master/requirement/login.json': { ...base, diagrams: [{ id: 'login-flow', path: 'diagrams/login/login-flow.md', digest: 'e'.repeat(64) }] } });
+  const ajv = makeAjv();
+  const v = ajv.compile(schema);
+  assert.equal(v({ 'master/requirement/login.json': { ...base, diagrams: [{ id: 'login-flow', path: 'diagrams/login/login-flow.md', digest: 'e'.repeat(64), extra: 1 }] } }), false);
+  assert.equal(v({ 'master/requirement/login.json': { ...base, diagrams: [{ id: 'Bad_Id', path: 'diagrams/login/login-flow.md', digest: 'e'.repeat(64) }] } }), false);
+});
+
+scenario('diagramRef snippet accepts a valid ref and rejects malformed refs', () => {
+  const schema = JSON.parse(rootRead('.hive/defaults/diagram-ref.schema.json'));
+  const good = { id: 'login-flow', title: 'Login flow', path: 'diagrams/login/login-flow.md', format: 'mermaid', digest: { algorithm: 'sha256', value: 'a'.repeat(64) } };
+  validate(schema, good);
+  const ajv = makeAjv(); const v = ajv.compile(schema);
+  const bad = [
+    { ...good, extra: 1 },
+    { ...good, id: 'Login_Flow' },
+    { ...good, title: '' },
+    { ...good, format: 'plantuml' },
+    { ...good, digest: { algorithm: 'md5', value: 'a'.repeat(64) } },
+    { ...good, digest: { algorithm: 'sha256', value: 'xyz' } },
+    { id: 'x', title: 't', format: 'mermaid', digest: good.digest },
+  ];
+  for (const value of bad) assert.equal(v(value), false, JSON.stringify(value));
+});
+
 scenario('publish output contract rejects unsafe boundaries', () => {
   const workflow = loadYaml('.hive/workflow/publish.yaml');
   const text = workflow.steps.concat(workflow.optional_operations).flatMap((item: any) => item.actions).join(' ').toLowerCase();

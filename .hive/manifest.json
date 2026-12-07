@@ -91,6 +91,11 @@
           "purpose": "Default JSON Schema for the project knowledge artifact."
         },
         {
+          "path": ".hive/defaults/diagram-ref.schema.json",
+          "kind": "json-schema-default",
+          "purpose": "Reusable diagramRef schema snippet for projects to copy into their own schema $defs when linking a master to a tracked Mermaid companion file."
+        },
+        {
           "path": ".hive/defaults/project-workflow-fields.yaml",
           "kind": "field-policy-default",
           "purpose": "Default field policies for project workflow configuration."
