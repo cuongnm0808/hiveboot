@@ -371,6 +371,19 @@ scenario('diagramRef snippet accepts a valid ref and rejects malformed refs', ()
   for (const value of bad) assert.equal(v(value), false, JSON.stringify(value));
 });
 
+scenario('workflow contracts cover diagram companion staging, approval and apply', () => {
+  const publish = rootRead('.hive/workflow/publish.yaml');
+  for (const term of ['companions', 'staged_path', 'absent', 'diagram']) assert.ok(publish.toLowerCase().includes(term), term);
+  assert.ok(publish.includes('{cr_id}/deltas/{delta_id}/companions/{artifact_slug}/{diagram_id}.md'));
+  const lifecycle = rootRead('.hive/workflow/lifecycle.yaml').toLowerCase();
+  assert.ok(lifecycle.includes('diagram'), 'lifecycle mentions diagram companions');
+  assert.ok(lifecycle.includes('digest'), 'lifecycle digest recheck');
+  const skill = rootRead('.hive/skills/artifact/SKILL.md').toLowerCase();
+  assert.ok(skill.includes('diagram'), 'artifact skill mentions diagrams');
+  const resolve = rootRead('.hive/workflow/resolve.yaml').toLowerCase();
+  assert.ok(resolve.includes('diagram'), 'resolve workflow mentions diagrams');
+});
+
 scenario('publish output contract rejects unsafe boundaries', () => {
   const workflow = loadYaml('.hive/workflow/publish.yaml');
   const text = workflow.steps.concat(workflow.optional_operations).flatMap((item: any) => item.actions).join(' ').toLowerCase();
