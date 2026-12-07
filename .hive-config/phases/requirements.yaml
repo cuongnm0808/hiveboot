@@ -16,5 +16,7 @@ phase:
     template: templates/requirement.md
     output_path: generated/requirements/{artifact_slug}.md
     format: markdown
+  diagrams:
+    output_path: diagrams/{artifact_slug}/{diagram_id}.md
   validation:
     max_attempts: 3

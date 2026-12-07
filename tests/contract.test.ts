@@ -690,6 +690,20 @@ for (const relativePath of staticContractFiles) {
   });
 }
 
+scenario('project example opts into diagrams coherently', () => {
+  const phase: any = projectYaml('phases/requirements.yaml');
+  assert.equal(phase.phase.diagrams.output_path, 'diagrams/{artifact_slug}/{diagram_id}.md');
+  const schema = JSON.parse(fs.readFileSync(projectRef('schema/requirement.schema.json'), 'utf8'));
+  assert.ok(schema.properties.diagrams && schema.$defs.diagramRef, 'optional diagrams with local def');
+  assert.ok(!schema.required.includes('diagrams'));
+  validate(schema, { summary: 's', stakeholders: ['u'], diagrams: [{ id: 'login-flow', title: 'Login', path: 'diagrams/login/login-flow.md', format: 'mermaid', digest: { algorithm: 'sha256', value: 'b'.repeat(64) } }] });
+  const policy: any = projectYaml('changes/requirement.yaml');
+  assert.ok(policy.delta_policy.allowed_paths.includes('/diagrams'));
+  const fields: any = projectYaml('fields/requirement.yaml');
+  assert.ok(fields.fields.some((f: any) => f.schema_path === '/diagrams'));
+  for (const p of ['.hive/README.md', '.hive/readme.vi.md']) assert.ok(rootRead(p).includes('diagram-ref.schema.json'), p);
+});
+
 scenario('Node suite reports static scenario count', () => {
   assert.ok(scenarioCount >= 125, `Only ${scenarioCount} static scenarios`);
 });
