@@ -384,6 +384,19 @@ scenario('workflow contracts cover diagram companion staging, approval and apply
   assert.ok(resolve.includes('diagram'), 'resolve workflow mentions diagrams');
 });
 
+scenario('diagram companion review pins cover unchanged refs, orphan cleanup and conditional boundary', () => {
+  const catalog = rootRead('.hive/config-definitions/catalog.yaml');
+  const publish = rootRead('.hive/workflow/publish.yaml');
+  // Unchanged/title-only companions stay inside the reviewed digest set through apply.
+  for (const term of ['unchanged diagram references', 'title-only']) assert.ok(publish.includes(term), term);
+  // A pre-existing orphan may be deleted explicitly; candidate-created orphans stay blocked.
+  assert.ok(catalog.includes('pre-existing orphan may be deleted'), 'catalog orphan cleanup exception');
+  assert.ok(publish.includes('pre-existing orphan'), 'publish orphan cleanup exception');
+  // The default diagrams boundary cannot invalidate projects that never opt in.
+  assert.ok(catalog.includes('when no phase declares diagrams'), 'catalog conditional boundary');
+  assert.ok(catalog.includes('not considered'), 'catalog conditional boundary effect');
+});
+
 scenario('publish output contract rejects unsafe boundaries', () => {
   const workflow = loadYaml('.hive/workflow/publish.yaml');
   const text = workflow.steps.concat(workflow.optional_operations).flatMap((item: any) => item.actions).join(' ').toLowerCase();

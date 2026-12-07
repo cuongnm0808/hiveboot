@@ -88,7 +88,7 @@ sections:
       required: false
       default: diagrams/
       purpose: Define the tracked diagram companion boundary, by default relative to the workspace root.
-      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, changes, render and literal workspace-relative ~temp/ boundaries after resolution. Tracked Markdown is permitted only inside this boundary, as diagram companions.
+      validation: Must comply with project.allow_external_output and be distinct and non-nested with master, changes, render and literal workspace-relative ~temp/ boundaries after resolution. Tracked Markdown is permitted only inside this boundary, as diagram companions; when no phase declares diagrams, the default boundary is not considered and cannot invalidate other boundaries.
   project_workflow:
     type: mapping
     validation: >-
@@ -488,9 +488,13 @@ sections:
         proposal, changing digest or path requires a matching companion
         proposal or removal, and removing a reference requires a proposed
         absence for its file; a digest or existence change on only one side is
-        invalid. Orphan companions created by the candidate are invalid;
-        pre-existing orphans are report-only findings and are never deleted
-        implicitly.
+        invalid. Orphan companions created by the candidate are invalid. The
+        one exception: a pre-existing orphan may be deleted by a
+        proposed-absent companion entry on its former owner's target in a
+        delta that also changes that master, when the orphan is absent from
+        the base master and matches that phase's diagrams template;
+        pre-existing orphans are otherwise report-only findings and are never
+        deleted implicitly.
   field:
     id:
       type: string
