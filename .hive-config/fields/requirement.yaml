@@ -19,6 +19,23 @@ fields:
       on_missing: needs_human
       on_conflict: needs_human
     max_attempts: 2
+  - id: requirement_diagrams
+    schema_path: /diagrams
+    meaning: Tracked Markdown diagram companions linked from this requirement.
+    resolution:
+      sources: [user_prompt, project_context]
+      steps:
+        - action: instruction
+          instruction: >-
+            Identify any diagram the requirement needs from allowed evidence;
+            never invent diagram content. Draft each new or changed companion
+            only at its delta staging path with exactly one fenced mermaid
+            block, compute its sha256 digest over the exact bytes, and propose
+            the matching diagramRef. On missing or conflicting evidence, set
+            needs_human.
+      on_missing: needs_human
+      on_conflict: needs_human
+    max_attempts: 2
   - id: requirement_stakeholders
     schema_path: /stakeholders
     meaning: People or groups affected by the requirement.

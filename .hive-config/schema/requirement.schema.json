@@ -8,8 +8,34 @@
       "type": "array",
       "items": {"type": "string", "minLength": 1},
       "minItems": 1
+    },
+    "diagrams": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/diagramRef"}
     }
   },
   "required": ["summary", "stakeholders"],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "diagramRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "path", "format", "digest"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+        "title": {"type": "string", "minLength": 1},
+        "path": {"type": "string", "minLength": 1},
+        "format": {"type": "string", "enum": ["mermaid"]},
+        "digest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["algorithm", "value"],
+          "properties": {
+            "algorithm": {"const": "sha256"},
+            "value": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        }
+      }
+    }
+  }
 }

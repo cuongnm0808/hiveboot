@@ -15,6 +15,7 @@ import {
   RevisionConflict,
   UnknownApproval,
   OperationUncertain,
+  ValueError,
   recordOperationState,
   loadOperationState,
   guardOperationReapply,
@@ -22,6 +23,7 @@ import {
   MasterProvenanceRegistry,
   canCleanupCr,
   guardedWrite,
+  diagramCompanionDigest,
 } from '../.hive/runtime/index';
 
 import {
@@ -115,6 +117,29 @@ test('revision, provenance, cleanup, and uncertain operation state', () => {
   let replayed = false;
   assert.throws(() => guardOperationReapply(operationPath, () => { replayed = true; }), OperationUncertain);
   assert.equal(replayed, false);
+});
+
+test('diagram companion digest requires exactly one mermaid fence', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-diagram-'));
+  const good = path.join(dir, 'good.md');
+  const body = '# Login flow\n\n```mermaid\ngraph TD\n  A-->B\n```\n';
+  fs.writeFileSync(good, body);
+  assert.equal(diagramCompanionDigest(good), sha256Hex(fs.readFileSync(good)));
+  const none = path.join(dir, 'none.md'); fs.writeFileSync(none, '# No diagram\n');
+  assert.throws(() => diagramCompanionDigest(none), ValueError);
+  const two = path.join(dir, 'two.md'); fs.writeFileSync(two, body + '\n```mermaid\ngraph TD\n  C-->D\n```\n');
+  assert.throws(() => diagramCompanionDigest(two), ValueError);
+  assert.throws(() => diagramCompanionDigest(path.join(dir, 'missing.md')), Error);
+});
+
+test('provenance recordApply carries optional diagrams snapshot', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-prov-'));
+  const registry = new MasterProvenanceRegistry(path.join(dir, 'provenance.json'));
+  const diagrams = [{ id: 'login-flow', path: 'diagrams/login/login-flow.md', digest: 'a'.repeat(64) }];
+  const record = registry.recordApply({ masterPath: 'master/requirements/login/master.yaml', diagrams });
+  assert.deepEqual(record.diagrams, diagrams);
+  const plain = registry.recordApply({ masterPath: 'master/other.yaml' });
+  assert.equal(plain.diagrams, undefined);
 });
 
 test('guarded write preserves stale base and performs atomic replacement', () => {

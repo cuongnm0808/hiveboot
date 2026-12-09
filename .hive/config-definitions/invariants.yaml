@@ -24,10 +24,13 @@ field_target_identity: >-
   descendant state on subtree removal or replacement and revalidate the whole
   candidate. Reject same-node collisions, including array wildcard/index
   collisions, using the schema to distinguish literal object asterisks.
-output_path_placeholders: [artifact_slug, cr_id, delta_id]
+output_path_placeholders: [artifact_slug, cr_id, delta_id, diagram_id]
 output_path_placeholder_rules: >-
-  The only supported output path placeholders are artifact_slug, cr_id and
-  delta_id. Their values identify the artifact, CR and delta respectively and
+  The only supported output path placeholders are artifact_slug, cr_id,
+  delta_id and diagram_id. Their values identify the artifact, CR, delta and
+  diagram respectively; diagram_id may be used only in a phase diagrams
+  output_path and in companion staging paths under the changes boundary, never
+  in master, CR/delta or render paths. Their values
   are fixed and stored when the corresponding object is created, remaining
   stable thereafter. Each
   value must be a non-empty single path segment, contain no path separator
@@ -39,7 +42,7 @@ output_path_placeholder_rules: >-
   must remain stable for the artifact except during an explicit project migration.
 safe_paths: >-
   Resolve config references within config root and outputs by default relative
-  to the workspace root. Master, changes, generated and literal ~temp/
+  to the workspace root. Master, changes, diagrams, generated and literal ~temp/
   role-specific boundaries must be separate and non-nested. Outputs must remain
   within their configured role-specific boundary after resolving paths and
   symlinks. An external absolute path or symlink target is permitted only when
@@ -53,6 +56,8 @@ safe_paths: >-
 no_implicit_commit: >-
   Never implicitly commit master, CR, delta, generated output or run state,
   or alter the Git index. Generated Markdown and run state must not be tracked.
+  Tracked Markdown is permitted only for diagram companions inside the
+  configured diagrams boundary.
 human_escalation: >-
   Missing or conflicting required evidence, exhausted retries, or permissions
   and safety guarantees that cannot be established require human clarification
