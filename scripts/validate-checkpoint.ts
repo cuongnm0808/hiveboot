@@ -2,6 +2,8 @@ import Ajv2020 from 'ajv/dist/2020';
 import type { AnySchema } from 'ajv';
 import fs from 'node:fs';
 import path from 'node:path';
+import artifactCheckpointSchema from '../.hive/schemas/checkpoint.schema.json';
+import contextCheckpointSchema from '../.hive/schemas/context-checkpoint.schema.json';
 
 export type CheckpointKind = 'artifact' | 'context';
 
@@ -132,11 +134,9 @@ export function validateCheckpoint(options: ValidateCheckpointOptions): void {
     throw new CheckpointValidationError('Checkpoint file is outside the expected run directory');
   }
 
-  const schemaFilename = kind === 'artifact'
-    ? 'checkpoint.schema.json'
-    : 'context-checkpoint.schema.json';
-  const schemaPath = path.resolve(__dirname, '..', '.hive', 'schemas', schemaFilename);
-  const schema = readJson(schemaPath, 'checkpoint schema') as AnySchema;
+  const schema = (
+    kind === 'artifact' ? artifactCheckpointSchema : contextCheckpointSchema
+  ) as AnySchema;
   const checkpoint = readJson(resolvedCheckpoint, 'checkpoint');
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   let validate: ReturnType<typeof ajv.compile>;

@@ -2,6 +2,14 @@
 
 Hive là tập hợp hợp đồng khai báo cho agent, không phải runtime thực thi. Bắt đầu với [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), [skill artifact](skills/artifact/SKILL.md) và [hướng dẫn tiếng Anh](README.md).
 
+Để xem version framework đã cài và tra cứu danh mục file cùng vai trò của chúng, đọc `.hive/manifest.json`:
+
+```sh
+node -p "require('./.hive/manifest.json').frameworkVersion"
+```
+
+Manifest tóm tắt các tài nguyên của framework, không phải cấu hình dự án. Cấu hình riêng của dự án vẫn nằm trong `.hive-config/` và không được đóng gói cùng framework. Catalog và schema tiếp tục là nguồn chuẩn. Khi phát hành, đồng bộ `frameworkVersion` với version trong `package.json`; cập nhật danh mục khi thêm, xóa hoặc đổi mục đích file được đóng gói.
+
 ## Cài đặt và thiết lập
 
 Tạo `.hive-config/` thuộc sở hữu dự án và dùng catalog cùng invariants được đóng gói để định nghĩa cấu hình cần thiết. Installer không bao gồm ví dụ project config, phase, policy, template hay registry. Chọn adapter [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md) hoặc [Kiro](adapters/kiro.md); làm theo cách gọi thủ công và kiểm tra quyền truy cập. Hai skill chuẩn `artifact` và `getting-started` vẫn nằm trong `.hive/skills/`. Với agent được chọn, installer tạo hai wrapper skill native mỏng trỏ tới skill chuẩn; chưa xác minh nền tảng có tự phát hiện hoặc nạp chúng hay không.
@@ -77,7 +85,11 @@ Chỉ lưu tiến độ an toàn trong `~temp/<user-scope>/<run-id>/` khi đã x
 
 Đưa snapshot delta bất biến cho người có thẩm quyền phê duyệt. Kiểm tra lại phê duyệt, base và toàn bộ phụ thuộc xác thực; kiểm tra candidate đầy đủ theo schema, tham chiếu và quy tắc liên trường. Xung đột hoặc thay đổi base phải dừng apply và yêu cầu delta cùng phê duyệt mới. Trước khi ghi, xác minh quyền, isolation, guarded atomic apply hoặc khôi phục đầy đủ, bản ghi thao tác bền vững và cập nhật CR an toàn theo [publish](workflow/publish.yaml). Nếu chưa biết khả năng nào, dừng và hỏi con người hoặc tìm công cụ đã được xác minh. Khi apply thất bại hoặc bị gián đoạn, kiểm tra bằng chứng bền vững và đối soát kết quả thực tế dưới guard cần thiết; không báo thành công hay tự apply lại khi kết quả chưa chắc chắn.
 
-Chỉ build Markdown khi có yêu cầu, từ master hiện tại đã kiểm tra và template cấu hình, không từ bản nháp. Cấu hình ignore `/generated/` và `/~temp/`; từ chối Markdown đã được Git theo dõi hoặc khi không xác định được trạng thái, không tự thay đổi Git index. Apply không tự build hoặc dọn dẹp. Sau apply đã xác minh, có thể ghi master provenance bên ngoài master tại `changes/provenance.json`; registry ánh xạ master path tới danh tính artifact, revision kết quả, CR/delta đã apply, digest và operation. Chỉ dọn dẹp khi được yêu cầu hoặc có policy rõ ràng, với isolation đã xác minh: giữ phase CR chưa hoàn tất, delta chưa apply, CR được record master provenance tham chiếu và run đang hoạt động hoặc bị chặn. Không suy ra điều kiện từ nội dung master hoặc record bị thiếu. Chỉ xóa change đủ điều kiện và không thay đổi master. Hive không tự tạo Git commit.
+Chỉ build Markdown khi có yêu cầu, từ master hiện tại đã kiểm tra và template cấu hình, không từ bản nháp. Cấu hình ignore `/generated/` và `/~temp/`; từ chối Markdown đã được Git theo dõi ngoài boundary `diagrams/` hoặc khi không xác định được trạng thái, không tự thay đổi Git index. Apply không tự build hoặc dọn dẹp. Sau apply đã xác minh, có thể ghi master provenance bên ngoài master tại `changes/provenance.json`; registry ánh xạ master path tới danh tính artifact, revision kết quả, CR/delta đã apply, digest và operation. Chỉ dọn dẹp khi được yêu cầu hoặc có policy rõ ràng, với isolation đã xác minh: giữ phase CR chưa hoàn tất, delta chưa apply, CR được record master provenance tham chiếu và run đang hoạt động hoặc bị chặn. Không suy ra điều kiện từ nội dung master hoặc record bị thiếu. Chỉ xóa change đủ điều kiện và không thay đổi master. Hive không tự tạo Git commit.
+
+### Diagram companion
+
+Master có thể link tới một diagram Mermaid mà không chứa inline: schema giữ một `diagramRef` {id, title, path, format, digest}, còn diagram nằm trong file Markdown companion được track dưới boundary `diagrams/` (template mặc định của phase là `diagrams/{artifact_slug}/{diagram_id}.md`). Copy [snippet diagramRef](defaults/diagram-ref.schema.json) vào `$defs` của schema dự án để bật tính năng. Thay đổi companion được soạn ở staging riêng cho từng delta trong `changes/`, review và phê duyệt cùng delta master thay đổi tham chiếu, rồi apply tất cả-hoặc-không-cùng lúc; digest trong tham chiếu là SHA-256 của đúng bytes companion, và Markdown sinh ra có thể link tới companion nhưng không bao giờ inline nội dung của nó.
 
 ## Kiểm thử và giới hạn
 

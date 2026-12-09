@@ -1,7 +1,7 @@
 delta_policy:
   target_artifact: requirement
   allowed_operations: [add, replace, remove]
-  allowed_paths: ['', /summary, /stakeholders, /stakeholders/*]
+  allowed_paths: ['', /summary, /stakeholders, /stakeholders/*, /diagrams, /diagrams/*, /diagrams/*/id, /diagrams/*/title, /diagrams/*/path, /diagrams/*/format, /diagrams/*/digest]
   rules:
     - Each delta identifies its target artifact and stable master path, a base revision or explicit absent-master marker, and a unique delta ID and path for every version including replacements.
     - Only the listed operations and artifact-instance paths are allowed; array wildcard paths match numeric existing or valid insertion indices, and '-' means append only for add. Replace and remove require an existing concrete index and reject '-'. Reject unknown operations, paths and unsafe traversal.

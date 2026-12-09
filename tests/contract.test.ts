@@ -85,25 +85,32 @@ for (const platform of ADAPTERS) {
     assert.ok(sections.Invocation.includes('../skills/getting-started/SKILL.md'));
   });
 
-  scenario(`adapter ${platform} names native loader`, () => {
+  scenario(`adapter ${platform} names native wrapper skill`, () => {
     const text = rootRead(`.hive/adapters/${platform}.md`);
-    const loaders: Record<string, string> = { 'github-copilot': 'copilot-instructions.md', claude: 'CLAUDE.md', cursor: '.cursor/rules', kiro: '.kiro/steering' };
-    const loader = loaders[platform];
-    assert.ok(loader !== undefined && text.includes(loader), loader);
+    const wrappers: Record<string, string> = {
+      'github-copilot': '.github/skills/hive-artifact/SKILL.md',
+      claude: '.claude/skills/hive-artifact/SKILL.md',
+      cursor: '.cursor/skills/hive-artifact/SKILL.md',
+      kiro: '.kiro/skills/hive-artifact/SKILL.md',
+    };
+    const wrapper = wrappers[platform];
+    assert.ok(wrapper !== undefined && text.includes(wrapper), wrapper);
   });
 }
 
 for (const relativePath of ['.hive/README.md', '.hive/readme.vi.md']) {
   scenario(`guide ${relativePath} documents provenance and workflow boundaries`, () => {
     const text = rootRead(relativePath).toLowerCase();
-    for (const term of ['changes/provenance.json', 'master provenance', '.hive-config/', 'knowledge.schema.json', 'knowledge-fields.yaml', 'project.yaml', 'sources.yaml', 'strategies.yaml', 'master/', 'changes/', 'generated/', '~temp/', 'json', 'yaml', 'needs_human', 'npm test', 'artifact', 'getting-started']) {
+    const requiredTerms = ['changes/provenance.json', 'master provenance', '.hive-config/', 'knowledge.schema.json', 'knowledge-fields.yaml', 'project descriptor', 'source', 'strategy', 'registry', 'master/', 'changes/', 'generated/', '~temp/', 'json', 'yaml', 'needs_human', 'artifact', 'getting-started'];
+    requiredTerms.push(relativePath === '.hive/README.md' ? 'npm test' : 'npm run typecheck');
+    for (const term of requiredTerms) {
       assert.ok(text.includes(term), term);
     }
   });
 
-  scenario(`guide ${relativePath} declares output and resolution boundaries`, () => {
+  scenario(`guide ${relativePath} points to canonical output and resolution contracts`, () => {
     const text = rootRead(relativePath).toLowerCase();
-    for (const term of ['master_boundary', 'changes_boundary', 'render_boundary', 'master.output_path', 'changes.cr_output_path', 'changes.delta_output_path', 'render.output_path', 'master.fields', 'resolution.sources', 'lookup_project_knowledge', 'tool_allowlist', '/generated/', '/~temp/', 'max_attempts', 'user_prompt', 'project_context']) {
+    for (const term of ['.hive-config/', 'catalog', 'invariants', 'master/', 'changes/', 'generated/', '~temp/']) {
       assert.ok(text.includes(term), term);
     }
   });
@@ -138,7 +145,7 @@ scenario('getting-started confirms project name and validates context checkpoint
     'validate-checkpoint',
     '--kind context',
     'before restoring or continuing',
-    'validator command is unavailable',
+    'node.js is unavailable or validation fails',
   ]) {
     assert.ok(text.includes(term), term);
   }
@@ -184,10 +191,12 @@ scenario('catalog scopes max_attempts by collected policy', () => {
 
 scenario('catalog rejects overlapping collected instance targets', () => {
   const sections = loadYaml('.hive/config-definitions/catalog.yaml').sections;
-  for (const declaration of [sections.master.fields.validation, sections.field.schema_path.validation]) {
-    const lower = declaration.toLowerCase();
-    for (const term of ['collected policies', 'overlap', 'same instance node', 'wildcard', 'disjoint']) assert.ok(lower.includes(term), term);
+  const masterFields = sections.master.fields.validation.toLowerCase();
+  const schemaPath = sections.field.schema_path.validation.toLowerCase();
+  for (const declaration of [masterFields, schemaPath]) {
+    for (const term of ['collected policies', 'overlap', 'same instance node', 'wildcard']) assert.ok(declaration.includes(term), term);
   }
+  assert.ok(schemaPath.includes('disjoint'), 'schema-path validation must distinguish disjoint targets');
 });
 
 scenario('catalog resolution step metadata is exact', () => {
@@ -221,10 +230,24 @@ scenario('output boundaries require explicit external authorization', () => {
 
 scenario('output placeholders are stable and explicit', () => {
   const invariants = loadYaml('.hive/config-definitions/invariants.yaml');
-  assert.deepEqual(invariants.output_path_placeholders, ['artifact_slug', 'cr_id', 'delta_id']);
+  assert.deepEqual(invariants.output_path_placeholders, ['artifact_slug', 'cr_id', 'delta_id', 'diagram_id']);
   const rules = invariants.output_path_placeholder_rules.toLowerCase();
-  for (const term of ['artifact_slug', 'cr_id', 'delta_id', 'stable', 'non-empty', 'single path segment', "'..'", 'unique']) {
+  for (const term of ['artifact_slug', 'cr_id', 'delta_id', 'diagram_id', 'stable', 'non-empty', 'single path segment', "'..'", 'unique']) {
     assert.ok(rules.includes(term), term);
+  }
+});
+
+scenario('catalog defines diagram boundary, phase diagrams, diagram_ref and delta companions', () => {
+  const catalog: any = loadYaml('.hive/config-definitions/catalog.yaml');
+  const sections = catalog.sections ?? catalog;
+  assert.equal(sections.project.diagrams_boundary.default, 'diagrams/');
+  assert.ok(sections.diagrams.output_path, 'diagrams section');
+  assert.ok(sections.diagram_ref.id && sections.diagram_ref.path && sections.diagram_ref.digest, 'diagram_ref fields');
+  assert.ok(sections.phase.diagrams, 'phase diagrams config');
+  assert.ok(sections.delta['targets[].companions'], 'delta companions');
+  const text = rootRead('.hive/config-definitions/catalog.yaml');
+  for (const term of ['diagram_id', 'companions', 'staged_path', '{cr_id}/deltas/{delta_id}/companions/{artifact_slug}/{diagram_id}.md', 'inline']) {
+    assert.ok(text.includes(term), term);
   }
 });
 
@@ -319,6 +342,59 @@ scenario('master provenance schema exists and validates', () => {
   assert.ok(rootFile(relativePath));
   const schema = JSON.parse(rootRead(relativePath));
   validate(schema, { 'master/requirement/login.json': { master_path: 'master/requirement/login.json', artifact_type: 'requirement', artifact_id: 'login', revision: 'rev-1', applied_cr_id: 'CR-001', applied_delta_id: 'DELTA-001', provenance_revision: 'c'.repeat(64), digest: 'd'.repeat(64), operation: 'replace' } });
+});
+
+scenario('master provenance schema optionally records resulting diagram refs', () => {
+  const schema = JSON.parse(rootRead('.hive/schemas/master-provenance.schema.json'));
+  const base = { master_path: 'master/requirement/login.json', artifact_type: 'requirement', artifact_id: 'login', revision: 'rev-1', applied_cr_id: 'CR-001', applied_delta_id: 'DELTA-001', provenance_revision: 'c'.repeat(64), digest: 'd'.repeat(64), operation: 'replace' };
+  validate(schema, { 'master/requirement/login.json': { ...base, diagrams: [{ id: 'login-flow', path: 'diagrams/login/login-flow.md', digest: 'e'.repeat(64) }] } });
+  const ajv = makeAjv();
+  const v = ajv.compile(schema);
+  assert.equal(v({ 'master/requirement/login.json': { ...base, diagrams: [{ id: 'login-flow', path: 'diagrams/login/login-flow.md', digest: 'e'.repeat(64), extra: 1 }] } }), false);
+  assert.equal(v({ 'master/requirement/login.json': { ...base, diagrams: [{ id: 'Bad_Id', path: 'diagrams/login/login-flow.md', digest: 'e'.repeat(64) }] } }), false);
+});
+
+scenario('diagramRef snippet accepts a valid ref and rejects malformed refs', () => {
+  const schema = JSON.parse(rootRead('.hive/defaults/diagram-ref.schema.json'));
+  const good = { id: 'login-flow', title: 'Login flow', path: 'diagrams/login/login-flow.md', format: 'mermaid', digest: { algorithm: 'sha256', value: 'a'.repeat(64) } };
+  validate(schema, good);
+  const ajv = makeAjv(); const v = ajv.compile(schema);
+  const bad = [
+    { ...good, extra: 1 },
+    { ...good, id: 'Login_Flow' },
+    { ...good, title: '' },
+    { ...good, format: 'plantuml' },
+    { ...good, digest: { algorithm: 'md5', value: 'a'.repeat(64) } },
+    { ...good, digest: { algorithm: 'sha256', value: 'xyz' } },
+    { id: 'x', title: 't', format: 'mermaid', digest: good.digest },
+  ];
+  for (const value of bad) assert.equal(v(value), false, JSON.stringify(value));
+});
+
+scenario('workflow contracts cover diagram companion staging, approval and apply', () => {
+  const publish = rootRead('.hive/workflow/publish.yaml');
+  for (const term of ['companions', 'staged_path', 'absent', 'diagram']) assert.ok(publish.toLowerCase().includes(term), term);
+  assert.ok(publish.includes('{cr_id}/deltas/{delta_id}/companions/{artifact_slug}/{diagram_id}.md'));
+  const lifecycle = rootRead('.hive/workflow/lifecycle.yaml').toLowerCase();
+  assert.ok(lifecycle.includes('diagram'), 'lifecycle mentions diagram companions');
+  assert.ok(lifecycle.includes('digest'), 'lifecycle digest recheck');
+  const skill = rootRead('.hive/skills/artifact/SKILL.md').toLowerCase();
+  assert.ok(skill.includes('diagram'), 'artifact skill mentions diagrams');
+  const resolve = rootRead('.hive/workflow/resolve.yaml').toLowerCase();
+  assert.ok(resolve.includes('diagram'), 'resolve workflow mentions diagrams');
+});
+
+scenario('diagram companion review pins cover unchanged refs, orphan cleanup and conditional boundary', () => {
+  const catalog = rootRead('.hive/config-definitions/catalog.yaml');
+  const publish = rootRead('.hive/workflow/publish.yaml');
+  // Unchanged/title-only companions stay inside the reviewed digest set through apply.
+  for (const term of ['unchanged diagram references', 'title-only']) assert.ok(publish.includes(term), term);
+  // A pre-existing orphan may be deleted explicitly; candidate-created orphans stay blocked.
+  assert.ok(catalog.includes('pre-existing orphan may be deleted'), 'catalog orphan cleanup exception');
+  assert.ok(publish.includes('pre-existing orphan'), 'publish orphan cleanup exception');
+  // The default diagrams boundary cannot invalidate projects that never opt in.
+  assert.ok(catalog.includes('when no phase declares diagrams'), 'catalog conditional boundary');
+  assert.ok(catalog.includes('not considered'), 'catalog conditional boundary effect');
 });
 
 scenario('publish output contract rejects unsafe boundaries', () => {
@@ -626,6 +702,20 @@ for (const relativePath of staticContractFiles) {
     assert.ok(rootFile(relativePath), relativePath);
   });
 }
+
+scenario('project example opts into diagrams coherently', () => {
+  const phase: any = projectYaml('phases/requirements.yaml');
+  assert.equal(phase.phase.diagrams.output_path, 'diagrams/{artifact_slug}/{diagram_id}.md');
+  const schema = JSON.parse(fs.readFileSync(projectRef('schema/requirement.schema.json'), 'utf8'));
+  assert.ok(schema.properties.diagrams && schema.$defs.diagramRef, 'optional diagrams with local def');
+  assert.ok(!schema.required.includes('diagrams'));
+  validate(schema, { summary: 's', stakeholders: ['u'], diagrams: [{ id: 'login-flow', title: 'Login', path: 'diagrams/login/login-flow.md', format: 'mermaid', digest: { algorithm: 'sha256', value: 'b'.repeat(64) } }] });
+  const policy: any = projectYaml('changes/requirement.yaml');
+  assert.ok(policy.delta_policy.allowed_paths.includes('/diagrams'));
+  const fields: any = projectYaml('fields/requirement.yaml');
+  assert.ok(fields.fields.some((f: any) => f.schema_path === '/diagrams'));
+  for (const p of ['.hive/README.md', '.hive/readme.vi.md']) assert.ok(rootRead(p).includes('diagram-ref.schema.json'), p);
+});
 
 scenario('Node suite reports static scenario count', () => {
   assert.ok(scenarioCount >= 125, `Only ${scenarioCount} static scenarios`);

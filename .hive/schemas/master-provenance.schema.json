@@ -27,7 +27,20 @@
       "applied_delta_id": {"type": "string", "minLength": 1},
       "provenance_revision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
       "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-      "operation": {"enum": ["add", "replace", "remove"]}
+      "operation": {"enum": ["add", "replace", "remove"]},
+      "diagrams": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "path", "digest"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+            "path": {"type": "string", "minLength": 1},
+            "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        }
+      }
     }
   }
 }

@@ -1,0 +1,247 @@
+{
+  "manifestVersion": 1,
+  "name": "Hive artifact framework",
+  "frameworkVersion": "0.0.4",
+  "projectConfiguration": {
+    "defaultRoot": ".hive-config/",
+    "ownership": "Project-owned configuration; not included in the framework bundle."
+  },
+  "entryPoints": [
+    ".hive/config-definitions/catalog.yaml",
+    ".hive/config-definitions/invariants.yaml",
+    ".hive/skills/artifact/SKILL.md",
+    ".hive/skills/getting-started/SKILL.md"
+  ],
+  "components": [
+    {
+      "name": "guides",
+      "purpose": "Framework overview and setup guidance.",
+      "files": [
+        {
+          "path": ".hive/README.md",
+          "kind": "guide",
+          "purpose": "English overview of installation, project configuration, and framework workflows."
+        },
+        {
+          "path": ".hive/readme.vi.md",
+          "kind": "guide",
+          "purpose": "Vietnamese overview of installation, project configuration, and framework workflows."
+        }
+      ]
+    },
+    {
+      "name": "adapters",
+      "purpose": "Platform-specific instructions for invoking Hive with supported coding agents.",
+      "files": [
+        {
+          "path": ".hive/adapters/claude.md",
+          "kind": "agent-adapter",
+          "purpose": "Manual invocation and setup guidance for Claude."
+        },
+        {
+          "path": ".hive/adapters/cursor.md",
+          "kind": "agent-adapter",
+          "purpose": "Manual invocation and setup guidance for Cursor."
+        },
+        {
+          "path": ".hive/adapters/github-copilot.md",
+          "kind": "agent-adapter",
+          "purpose": "Manual invocation and setup guidance for GitHub Copilot."
+        },
+        {
+          "path": ".hive/adapters/kiro.md",
+          "kind": "agent-adapter",
+          "purpose": "Manual invocation and setup guidance for Kiro."
+        }
+      ]
+    },
+    {
+      "name": "configuration definitions",
+      "purpose": "Authoritative configuration catalog, safety invariants, and workflow bootstrap defaults.",
+      "files": [
+        {
+          "path": ".hive/config-definitions/catalog.yaml",
+          "kind": "configuration-catalog",
+          "purpose": "Authoritative catalog of project configuration keys, purposes, and constraints."
+        },
+        {
+          "path": ".hive/config-definitions/config.yaml",
+          "kind": "configuration-bootstrap",
+          "purpose": "Bootstrap defaults and guidance for project-owned workflow configuration."
+        },
+        {
+          "path": ".hive/config-definitions/invariants.yaml",
+          "kind": "safety-invariants",
+          "purpose": "Framework safety constraints that project configuration cannot override."
+        }
+      ]
+    },
+    {
+      "name": "defaults",
+      "purpose": "Editable starting schemas and field policies intended to be copied into project-owned configuration.",
+      "files": [
+        {
+          "path": ".hive/defaults/knowledge-fields.yaml",
+          "kind": "field-policy-default",
+          "purpose": "Default policies for resolving project knowledge fields."
+        },
+        {
+          "path": ".hive/defaults/knowledge.schema.json",
+          "kind": "json-schema-default",
+          "purpose": "Default JSON Schema for the project knowledge artifact."
+        },
+        {
+          "path": ".hive/defaults/diagram-ref.schema.json",
+          "kind": "json-schema-default",
+          "purpose": "Reusable diagramRef schema snippet for projects to copy into their own schema $defs when linking a master to a tracked Mermaid companion file."
+        },
+        {
+          "path": ".hive/defaults/project-workflow-fields.yaml",
+          "kind": "field-policy-default",
+          "purpose": "Default field policies for project workflow configuration."
+        },
+        {
+          "path": ".hive/defaults/project-workflow.schema.json",
+          "kind": "json-schema-default",
+          "purpose": "Default JSON Schema for project-owned workflow configuration."
+        }
+      ]
+    },
+    {
+      "name": "runtime",
+      "purpose": "TypeScript implementation of artifact validation, revision handling, and guarded workflow operations.",
+      "files": [
+        {
+          "path": ".hive/runtime/index.ts",
+          "kind": "runtime-module",
+          "purpose": "Core artifact runtime for validation, revisions, approvals, and guarded writes."
+        },
+        {
+          "path": ".hive/runtime/resolver.ts",
+          "kind": "runtime-module",
+          "purpose": "JSON Schema validation and JSON Pointer operations used by the runtime."
+        }
+      ]
+    },
+    {
+      "name": "schemas",
+      "purpose": "JSON Schema contracts for framework workflow records and artifacts.",
+      "files": [
+        {
+          "path": ".hive/schemas/approval.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of a human approval record."
+        },
+        {
+          "path": ".hive/schemas/checkpoint.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of an artifact workflow checkpoint."
+        },
+        {
+          "path": ".hive/schemas/config-proposal.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of a project configuration proposal."
+        },
+        {
+          "path": ".hive/schemas/context-checkpoint.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of a project onboarding context checkpoint."
+        },
+        {
+          "path": ".hive/schemas/cr.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of a change request record."
+        },
+        {
+          "path": ".hive/schemas/delta-result.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of the result recorded for an applied delta."
+        },
+        {
+          "path": ".hive/schemas/master-provenance.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of provenance linking a master revision to its applied change."
+        },
+        {
+          "path": ".hive/schemas/operation.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of a durable guarded-operation record."
+        },
+        {
+          "path": ".hive/schemas/project-phase-approval.schema.json",
+          "kind": "json-schema",
+          "purpose": "Shape of an approval for a project workflow phase."
+        }
+      ]
+    },
+    {
+      "name": "scripts",
+      "purpose": "Locally runnable packaged utilities.",
+      "files": [
+        {
+          "path": ".hive/scripts/validate-checkpoint.cjs",
+          "kind": "node-script",
+          "purpose": "Standalone validator for artifact and onboarding checkpoint schemas and workspace identity."
+        }
+      ]
+    },
+    {
+      "name": "skills",
+      "purpose": "Canonical agent contracts for artifact work and project onboarding.",
+      "files": [
+        {
+          "path": ".hive/skills/artifact/SKILL.md",
+          "kind": "agent-skill",
+          "purpose": "Workflow contract for proposing, reviewing, applying, and validating artifacts."
+        },
+        {
+          "path": ".hive/skills/getting-started/SKILL.md",
+          "kind": "agent-skill",
+          "purpose": "Workflow contract for bootstrapping configuration and resolving project knowledge."
+        }
+      ]
+    },
+    {
+      "name": "strategies",
+      "purpose": "Reusable declarative strategies for project knowledge workflows.",
+      "files": [
+        {
+          "path": ".hive/strategies/project-knowledge.yaml",
+          "kind": "strategy",
+          "purpose": "Default strategy for gathering and resolving project knowledge."
+        }
+      ]
+    },
+    {
+      "name": "workflow contracts",
+      "purpose": "Declarative procedures governing configuration, lifecycle, phases, publishing, and resolution.",
+      "files": [
+        {
+          "path": ".hive/workflow/configuration.yaml",
+          "kind": "workflow-contract",
+          "purpose": "Proposal and guarded-apply workflow for project configuration changes."
+        },
+        {
+          "path": ".hive/workflow/lifecycle.yaml",
+          "kind": "workflow-contract",
+          "purpose": "Checkpoint, resume, and run-state lifecycle rules."
+        },
+        {
+          "path": ".hive/workflow/project-phases.yaml",
+          "kind": "workflow-contract",
+          "purpose": "Validation and approval rules for project workflow phases."
+        },
+        {
+          "path": ".hive/workflow/publish.yaml",
+          "kind": "workflow-contract",
+          "purpose": "Review, approval, guarded apply, recovery, and publishing rules."
+        },
+        {
+          "path": ".hive/workflow/resolve.yaml",
+          "kind": "workflow-contract",
+          "purpose": "Evidence-based field resolution and human escalation rules."
+        }
+      ]
+    }
+  ]
+}

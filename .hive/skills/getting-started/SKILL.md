@@ -23,16 +23,16 @@ Gather context and knowledge about the project being developed, not the framewor
 
 Before asking project-knowledge questions, inspect permitted current-workspace configuration and documentation for a plausible project name, including the selected project descriptor, README files and package metadata when available. State the source of each candidate and ask the human to confirm or correct it. If candidates conflict, present the conflict and ask which name is authoritative; do not choose one. Do not treat the Hive framework name as the target project name unless the human confirms that the framework itself is the project. If no candidate exists, ask for the project name and wait for confirmation before proceeding.
 
-Record the confirmed name as safe context-run checkpoint data under the lifecycle path and secret rules. After the checkpoint is durably written, run the packaged validator with the selected workspace, independently derived current user scope and run ID, `--kind context`, and checkpoint path before restoring or continuing that context run:
+Record the confirmed name as safe context-run checkpoint data under the lifecycle path and secret rules. For every workspace with a context checkpoint to resume, the agent must validate that checkpoint separately after it is durably written. Use the local validator installed at `.hive/scripts/validate-checkpoint.cjs`; it validates a checkpoint produced by that project's Hive workflow, not a checkpoint from the Hive Boots repository. Run it with that workspace's actual root, independently derived current user scope and run ID, `--kind context`, and checkpoint path before restoring or continuing the run. Do not validate a checkpoint using another workspace's root or another run's identity:
 
 ```sh
-npx github:cuongnm0808/hiveboot validate-checkpoint \
+node .hive/scripts/validate-checkpoint.cjs \
   /path/to/workspace/~temp/<user-scope>/<run-id>/checkpoint.json \
   --workspace /path/to/workspace \
   --scope <user-scope> --run-id <run-id> --kind context
 ```
 
-If the validator command is unavailable or validation fails, stop and report the failure. Do not restore or continue that context run, and do not claim it was validated. Shape and path validation do not prove crash durability, digest authenticity, or action replay safety.
+The installer places this self-contained Node.js validator and its schemas in `.hive/`, so it can run locally without downloading the Hive Boots package. It checks checkpoint schema, identity and workspace path; it does not validate project configuration. If Node.js is unavailable or validation fails, stop and report the failure for that workspace/run. Do not restore or continue that context run, and do not claim it was validated. Shape and path validation do not prove crash durability, digest authenticity, or action replay safety.
 
 Use the project-owned configuration inside the selected config root. The framework defaults `.hive/defaults/knowledge.schema.json` and `.hive/defaults/knowledge-fields.yaml` are starting points to copy into project-owned configuration, not references across the config root. The project may customize the schema, policies, format and master output path. Configure a phase, source registry, changes policy and other required project settings before resolving; validate them under `.hive/config-definitions/catalog.yaml` and `.hive/config-definitions/invariants.yaml`. The default field retry limit is two attempts including the initial attempt; the phase limit must be at least as large, or the project must customize the field limits. Exhaustion requires human intervention.
 

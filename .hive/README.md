@@ -2,6 +2,14 @@
 
 Hive is a set of declarative agent contracts, not an executable runtime. Start with the [catalog](config-definitions/catalog.yaml), [invariants](config-definitions/invariants.yaml), and [artifact skill](skills/artifact/SKILL.md). The [Vietnamese guide](readme.vi.md) covers the same workflow.
 
+Check the installed framework version and browse the packaged resource inventory in `.hive/manifest.json`:
+
+```sh
+node -p "require('./.hive/manifest.json').frameworkVersion"
+```
+
+The manifest summarizes framework files and their roles; it is not project configuration. Project-owned configuration remains under `.hive-config/` and is not included in the framework bundle. The catalog and schemas remain authoritative. Keep `frameworkVersion` synchronized with the root `package.json` version during releases, and update the inventory when packaged files are added, removed, or repurposed.
+
 ## Installation and setup
 
 Place `.hive/` in your project workspace and create a project-owned `.hive-config/`. The installer intentionally does not include project configuration examples or phases. Start from the packaged [catalog](config-definitions/catalog.yaml) and [invariants](config-definitions/invariants.yaml) to create the configuration your project needs. Select an adapter for [GitHub Copilot](adapters/github-copilot.md), [Claude](adapters/claude.md), [Cursor](adapters/cursor.md), or [Kiro](adapters/kiro.md); follow its manual invocation steps and verify access. The canonical `artifact` and `getting-started` skills remain under `.hive/skills/`. For selected agents the installer writes two thin native-format wrappers that point to those canonical skills; actual platform discovery and loading have not been verified.
@@ -82,7 +90,11 @@ Persist safe progress under `~temp/<user-scope>/<run-id>/` only with verified du
 
 Present the immutable delta snapshot to an authorized human for approval. Recheck approval, bases and all validation dependencies; validate the entire candidate including schema, references and cross-field rules. Conflicts or changed bases stop the apply and require a new delta and approval. Before writing, verify permissions, isolation, guarded atomic apply or full recovery, durable operation records and safe CR updates as required by [publish](workflow/publish.yaml). If any capability is unknown, stop and ask a human or obtain a suitable verified tool. On failed or interrupted apply, inspect durable evidence and reconcile the actual outcome under the required guards; never claim success or blindly reapply an uncertain write.
 
-Build Markdown only on request from the current validated master and configured template, not from a draft. Ignore `/generated/` and `/~temp/` in the project's ignore configuration; refuse tracked Markdown or uncertain tracking and do not alter the Git index automatically. Apply does not automatically build or clean up. After verified apply, optionally record stable provenance outside master in `changes/provenance.json`; it maps each master path to artifact identity, resulting revision, applied CR/delta, digest and operation. Cleanup is only on request or under an explicit policy, with verified isolation: retain incomplete CR phases, unapplied deltas, and CRs referenced by a master provenance record. Never infer eligibility from master text or a missing record. Delete only eligible changes and leave master unchanged. Hive never automatically makes a Git commit.
+Build Markdown only on request from the current validated master and configured template, not from a draft. Ignore `/generated/` and `/~temp/` in the project's ignore configuration; refuse tracked Markdown outside the diagrams boundary or uncertain tracking and do not alter the Git index automatically. Apply does not automatically build or clean up. After verified apply, optionally record stable provenance outside master in `changes/provenance.json`; it maps each master path to artifact identity, resulting revision, applied CR/delta, digest and operation. Cleanup is only on request or under an explicit policy, with verified isolation: retain incomplete CR phases, unapplied deltas, and CRs referenced by a master provenance record. Never infer eligibility from master text or a missing record. Delete only eligible changes and leave master unchanged. Hive never automatically makes a Git commit.
+
+### Diagram companions
+
+A master can link to a Mermaid diagram without carrying it inline: the schema holds a `diagramRef` {id, title, path, format, digest} and the diagram itself lives in a tracked Markdown companion under the `diagrams/` boundary (phase template `diagrams/{artifact_slug}/{diagram_id}.md` by default). Copy the reusable [diagramRef snippet](defaults/diagram-ref.schema.json) into the project schema `$defs` to opt in. Companion changes are drafted at a per-delta staging path under `changes/`, reviewed and approved together with the master delta that changes the reference, and applied all-or-none with it; the reference digest is the SHA-256 of the companion's exact bytes, and generated Markdown may link to a companion but never inlines its content.
 
 ## Tests and limitations
 

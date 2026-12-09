@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hive-boots.local/schemas/diagram-ref.schema.json",
+  "title": "DiagramRef",
+  "description": "Reusable reference to a tracked Markdown companion file containing one Mermaid diagram. Copy this object into the project schema $defs (local $ref only; external refs are rejected) and reference it from the diagram field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "path", "format", "digest"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "path": { "type": "string", "minLength": 1 },
+    "format": { "type": "string", "enum": ["mermaid"] },
+    "digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "value"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "value": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

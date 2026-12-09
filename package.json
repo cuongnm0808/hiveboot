@@ -1,6 +1,6 @@
 {
   "name": "hive-boots",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": true,
   "description": "Local Node.js runtime for the Hive artifact framework",
   "bin": {
@@ -19,7 +19,8 @@
     "test": "npm run typecheck && tsx --test tests/*.test.ts",
     "test:runtime": "tsx --test tests/runtime.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:installer": "node --test tests/installer.test.cjs"
+    "test:installer": "node --test tests/installer.test.cjs",
+    "build:checkpoint-validator": "esbuild scripts/validate-checkpoint.ts --bundle --platform=node --format=cjs --target=node20 --outfile=.hive/scripts/validate-checkpoint.cjs"
   },
   "dependencies": {
     "ajv": "^8.17.1",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.0"
   }
 }
